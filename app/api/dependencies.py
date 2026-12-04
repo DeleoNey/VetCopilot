@@ -1,10 +1,15 @@
 from collections.abc import AsyncGenerator
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, Query
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.intake import IntakeService
+from app.ai.llm.base import LLMClient
+from app.ai.llm.openai_client import OpenAICompatibleClient
+from app.core.config import settings
 from app.core.exceptions import InactiveUserError, InvalidCredentialsError
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
@@ -90,3 +95,21 @@ def get_visit_service(
 VisitServiceDep = Annotated[VisitService, Depends(get_visit_service)]
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+
+@lru_cache
+def get_llm_client() -> LLMClient:
+    return OpenAICompatibleClient(
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        model=settings.llm_model,
+        timeout=settings.llm_timeout_seconds,
+    )
+
+
+@lru_cache
+def get_intake_service() -> IntakeService:
+    return IntakeService(get_llm_client())
+
+
+IntakeServiceDep = Annotated[IntakeService, Depends(get_intake_service)]

@@ -37,6 +37,14 @@ class InvalidCursorError(DomainError):
     message = "Invalid cursor"
 
 
+class IntakeExtractionError(DomainError):
+    message = "Could not extract valid data from the text"
+
+
+class LLMUnavailableError(DomainError):
+    message = "LLM service unavailable"
+
+
 _STATUS_BY_ERROR = {
     VisitNotFoundError: 404,
     PetNotFoundError: 404,
@@ -45,6 +53,8 @@ _STATUS_BY_ERROR = {
     InvalidCredentialsError: 401,
     InactiveUserError: 403,
     InvalidCursorError: 400,
+    IntakeExtractionError: 422,
+    LLMUnavailableError: 503,
 }
 
 

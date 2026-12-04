@@ -2,9 +2,9 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.schemas.ai import IntakeRequest, VisitDraft
 from pydantic import ValidationError
 
+from app.schemas.ai import IntakeRequest, VisitDraft
 from app.schemas.visit import VisitCreate
 
 # ---------- VisitDraft ----------

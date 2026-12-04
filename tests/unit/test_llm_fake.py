@@ -1,5 +1,6 @@
 # Фаза 0: FakeLLM — «модель» для тестів без мережі й без грошей
 import pytest
+
 from app.ai.llm.base import LLMError, LLMMessage
 from app.ai.llm.fake import FakeLLM
 

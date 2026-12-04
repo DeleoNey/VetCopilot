@@ -3,10 +3,10 @@ import json
 import logging
 
 import pytest
+
 from app.ai.intake import IntakeService
 from app.ai.llm.base import LLMError
 from app.ai.llm.fake import FakeLLM
-
 from app.api.dependencies import get_intake_service
 from app.main import app
 

@@ -3,13 +3,13 @@ import json
 import logging
 
 import pytest
+
 from app.ai.intake import PROMPT_VERSION, IntakeService
 from app.ai.llm.base import LLMError
 from app.ai.llm.fake import FakeLLM
 from app.ai.prompts import load_prompt
-from app.schemas.ai import VisitDraft
-
 from app.core.exceptions import IntakeExtractionError, LLMUnavailableError
+from app.schemas.ai import VisitDraft
 
 TEXT = "Rex has been coughing for 3 days and does not eat"
 

@@ -3,6 +3,7 @@ import json
 
 import httpx
 import pytest
+
 from app.ai.llm.base import LLMError, LLMMessage
 from app.ai.llm.openai_client import OpenAICompatibleClient
 

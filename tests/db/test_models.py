@@ -11,6 +11,7 @@ from app.models import Owner, Pet, Symptom, Visit, visit_symptoms
 def test_all_tables_are_registered_in_metadata():
     """Якщо забув імпортувати модель у app/models/__init__.py — Alembic її не побачить."""
     assert set(Base.metadata.tables) == {
+        "ai_jobs",
         "users",
         "owners",
         "pets",

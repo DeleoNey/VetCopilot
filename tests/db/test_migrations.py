@@ -8,7 +8,7 @@ from alembic.config import Config
 from alembic import command
 
 ROOT = Path(__file__).resolve().parents[2]
-TABLES = {"users", "owners", "pets", "symptoms", "visits", "visit_symptoms"}
+TABLES = {"ai_jobs", "users", "owners", "pets", "symptoms", "visits", "visit_symptoms"}
 
 
 @pytest.fixture

@@ -43,4 +43,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv export --frozen --no-hashes --no-emit-project -o requirements-audit.txt
-      - run: uvx pip-audit -r requirements-audit.txt --disable-pip
+      - run: uvx pip-audit -r requirements-audit.txt --disable-pip --no-deps

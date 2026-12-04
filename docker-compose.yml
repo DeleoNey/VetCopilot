@@ -1,3 +1,11 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://vet:vet@db:5432/vet
+  SECRET_KEY: ${SECRET_KEY:?задай SECRET_KEY у файлі .env}
+  LOG_LEVEL: INFO
+  CELERY_BROKER_URL: amqp://vet:vet@rabbitmq:5672//
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+
 services:
   db:
     image: postgres:17-alpine
@@ -8,14 +16,33 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment: {RABBITMQ_DEFAULT_USER: vet, RABBITMQ_DEFAULT_PASS: vet}
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitmqdata:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   api:
     build: .
-    environment:
-      DATABASE_URL: postgresql+asyncpg://vet:vet@db:5432/vet
-      SECRET_KEY: ${SECRET_KEY:?задай SECRET_KEY у файлі .env}
-      LOG_LEVEL: INFO
+    environment: *app-env
     depends_on:
       db: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     ports: ["8000:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  worker:
+    build: .
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "-Q", "ai", "-c", "1", "--loglevel=INFO"]
+    environment: *app-env
+    depends_on:
+      db: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
 volumes:
   pgdata:
+  rabbitmqdata:

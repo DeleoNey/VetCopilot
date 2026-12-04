@@ -53,3 +53,15 @@ def test_users_table_has_hashed_password_column(migration_env):
     with sqlite3.connect(db_file) as conn:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
     assert "hashed_password" in columns
+
+
+def test_running_migrations_does_not_disable_application_loggers(migration_env):
+    """env.py викликає logging.config.fileConfig: без disable_existing_loggers=False він глушить логери застосунку."""
+    import logging
+
+    logger = logging.getLogger("app.access")
+    cfg, _ = migration_env
+
+    command.upgrade(cfg, "head")
+
+    assert logger.disabled is False

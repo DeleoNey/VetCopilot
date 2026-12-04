@@ -45,6 +45,14 @@ class LLMUnavailableError(DomainError):
     message = "LLM service unavailable"
 
 
+class JobNotFoundError(DomainError):
+    message = "Job not found"
+
+
+class QueueUnavailableError(DomainError):
+    message = "Job queue unavailable"
+
+
 _STATUS_BY_ERROR = {
     VisitNotFoundError: 404,
     PetNotFoundError: 404,
@@ -55,6 +63,8 @@ _STATUS_BY_ERROR = {
     InvalidCursorError: 400,
     IntakeExtractionError: 422,
     LLMUnavailableError: 503,
+    JobNotFoundError: 404,
+    QueueUnavailableError: 503,
 }
 
 

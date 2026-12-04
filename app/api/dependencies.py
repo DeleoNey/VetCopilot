@@ -14,12 +14,15 @@ from app.core.exceptions import InactiveUserError, InvalidCredentialsError
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
 from app.models.user import User
+from app.repositories.ai_job_repo import AIJobRepository
 from app.repositories.pet_repo import PetRepository
 from app.repositories.symptom_repo import SymptomRepository
 from app.repositories.user_repo import UserRepository
 from app.repositories.visit_repo import VisitRepository
+from app.services.ai_job_service import AIJobService
 from app.services.user_service import UserService
 from app.services.visit_service import VisitService
+from app.worker.queue import CeleryJobQueue, JobQueue
 
 
 async def get_db() -> AsyncGenerator[AsyncSession]:
@@ -113,3 +116,17 @@ def get_intake_service() -> IntakeService:
 
 
 IntakeServiceDep = Annotated[IntakeService, Depends(get_intake_service)]
+
+
+@lru_cache
+def get_job_queue() -> JobQueue:
+    return CeleryJobQueue()
+
+
+def get_ai_job_service(
+    db: DbSession, queue: Annotated[JobQueue, Depends(get_job_queue)]
+) -> AIJobService:
+    return AIJobService(db, AIJobRepository(db), queue)
+
+
+AIJobServiceDep = Annotated[AIJobService, Depends(get_ai_job_service)]

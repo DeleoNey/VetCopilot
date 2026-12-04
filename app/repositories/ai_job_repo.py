@@ -26,12 +26,6 @@ class AIJobRepository:
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def claim(self, job_id: uuid.UUID) -> AIJob | None:
-        """Атомарно: queued|running -> running, attempts + 1.
-
-        None означає «нічого робити»: завдання вже завершене (повторна доставка після успіху)
-        або його не існує. Стан running дозволений навмисно: так завдання підхоплюється
-        після падіння воркера (acks_late повертає повідомлення в чергу).
-        """
         stmt = (
             update(AIJob)
             .where(AIJob.id == job_id, AIJob.status.in_((JobStatus.QUEUED, JobStatus.RUNNING)))
@@ -44,7 +38,6 @@ class AIJobRepository:
         result = await self.session.execute(stmt)
         if result.rowcount == 0:
             return None
-        # bulk UPDATE обходить identity map, тому перечитуємо рядок примусово
         return await self.session.get(AIJob, job_id, populate_existing=True)
 
     async def finish(
@@ -55,10 +48,17 @@ class AIJobRepository:
         result: dict[str, Any] | None = None,
         error: str | None = None,
     ) -> bool:
-        """running -> succeeded|failed. False, якщо завдання вже було завершене (ідемпотентність)."""
         stmt = (
             update(AIJob)
             .where(AIJob.id == job_id, AIJob.status == JobStatus.RUNNING)
             .values(status=status, result=result, error=error, finished_at=datetime.now(UTC))
+        )
+        return (await self.session.execute(stmt)).rowcount == 1
+
+    async def fail_queued(self, job_id: uuid.UUID, error: str) -> bool:
+        stmt = (
+            update(AIJob)
+            .where(AIJob.id == job_id, AIJob.status == JobStatus.QUEUED)
+            .values(status=JobStatus.FAILED, error=error, finished_at=datetime.now(UTC))
         )
         return (await self.session.execute(stmt)).rowcount == 1

@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     llm_api_key: str = "ollama"
     llm_model: str = "gemma3:4b"
     llm_timeout_seconds: float = 60.0
+    celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
+    celery_task_time_limit: int = 120
+    celery_max_retries: int = 3
 
 
 settings = Settings()

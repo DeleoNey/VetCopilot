@@ -1,3 +1,5 @@
+import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
@@ -46,3 +48,20 @@ class IntakeMeta(BaseModel):
 class IntakeResponse(BaseModel):
     draft: VisitDraft
     meta: IntakeMeta
+
+
+class JobCreated(BaseModel):
+    job_id: uuid.UUID
+    status: str
+
+
+class JobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    job_id: uuid.UUID = Field(validation_alias="id")
+    status: str
+    result: IntakeResponse | None = None
+    error: str | None = None
+    attempts: int
+    created_at: datetime
+    finished_at: datetime | None = None

@@ -18,8 +18,6 @@ class JobStatus:
 
 
 class AIJob(Base):
-    """Фонове AI-завдання. Це джерело правди про стан: черга лише доставляє повідомлення."""
-
     __tablename__ = "ai_jobs"
     __table_args__ = (Index("ix_ai_jobs_vet_id_created_at", "vet_id", "created_at"),)
 
@@ -27,7 +25,6 @@ class AIJob(Base):
     vet_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(20), default=JobStatus.QUEUED)
-    # Вже з прибраними PII (redact_pii), щоб сирі телефони/email не лежали в БД.
     input_text: Mapped[str] = mapped_column(Text)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     error: Mapped[str | None] = mapped_column(String(500))

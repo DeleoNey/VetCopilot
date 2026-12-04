@@ -1,0 +1,92 @@
+from collections.abc import AsyncGenerator
+from typing import Annotated
+
+from fastapi import Depends, Query
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import InactiveUserError, InvalidCredentialsError
+from app.core.security import decode_access_token
+from app.db.session import SessionLocal
+from app.models.user import User
+from app.repositories.pet_repo import PetRepository
+from app.repositories.symptom_repo import SymptomRepository
+from app.repositories.user_repo import UserRepository
+from app.repositories.visit_repo import VisitRepository
+from app.services.user_service import UserService
+from app.services.visit_service import VisitService
+
+
+async def get_db() -> AsyncGenerator[AsyncSession]:
+    async with SessionLocal() as session:
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
+
+
+DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
+
+
+def get_user_repo(db: DbSession) -> UserRepository:
+    return UserRepository(db)
+
+
+def get_user_service(
+    db: DbSession, users: Annotated[UserRepository, Depends(get_user_repo)]
+) -> UserService:
+    return UserService(db, users)
+
+
+async def get_current_vet(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    users: Annotated[UserRepository, Depends(get_user_repo)],
+) -> User:
+    user_id = decode_access_token(token)
+    user = await users.get_by_id(user_id)
+    if user is None:
+        raise InvalidCredentialsError()
+    if not user.is_active:
+        raise InactiveUserError()
+    return user
+
+
+CurrentVet = Annotated[User, Depends(get_current_vet)]
+
+
+class CursorPagination:
+    def __init__(self, limit: int = Query(10, ge=1, le=100), cursor: str | None = Query(None)):
+        self.limit = limit
+        self.cursor = cursor
+
+
+CursorPaginationDep = Annotated[CursorPagination, Depends()]
+
+
+def get_visit_repo(db: DbSession) -> VisitRepository:
+    return VisitRepository(db)
+
+
+def get_pet_repo(db: DbSession) -> PetRepository:
+    return PetRepository(db)
+
+
+def get_symptom_repo(db: DbSession) -> SymptomRepository:
+    return SymptomRepository(db)
+
+
+def get_visit_service(
+    db: DbSession,
+    visits: Annotated[VisitRepository, Depends(get_visit_repo)],
+    pets: Annotated[PetRepository, Depends(get_pet_repo)],
+    symptoms: Annotated[SymptomRepository, Depends(get_symptom_repo)],
+) -> VisitService:
+    return VisitService(db, visits, pets, symptoms)
+
+
+VisitServiceDep = Annotated[VisitService, Depends(get_visit_service)]
+
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]

@@ -1,0 +1,56 @@
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+
+class DomainError(Exception):
+    message = "Domain Error"
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or self.message)
+
+
+class VisitNotFoundError(DomainError):
+    message = "Visit not found"
+
+
+class PetNotFoundError(DomainError):
+    message = "Pet not found"
+
+
+class SubscriptionExpiredError(DomainError):
+    message = "Owner subscription is not active"
+
+
+class UserAlreadyExistsError(DomainError):
+    message = "User with this email already exists"
+
+
+class InvalidCredentialsError(DomainError):
+    message = "Could not validate credentials"
+
+
+class InactiveUserError(DomainError):
+    message = "Inactive user"
+
+
+class InvalidCursorError(DomainError):
+    message = "Invalid cursor"
+
+
+_STATUS_BY_ERROR = {
+    VisitNotFoundError: 404,
+    PetNotFoundError: 404,
+    SubscriptionExpiredError: 403,
+    UserAlreadyExistsError: 409,
+    InvalidCredentialsError: 401,
+    InactiveUserError: 403,
+    InvalidCursorError: 400,
+}
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(DomainError)
+    async def handle_domain_error(request: Request, exc: DomainError) -> JSONResponse:
+        status_code = _STATUS_BY_ERROR.get(type(exc), 400)
+        headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+        return JSONResponse(status_code=status_code, content={"detail": str(exc)}, headers=headers)

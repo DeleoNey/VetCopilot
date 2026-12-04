@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     llm_base_url: str = "http://localhost:11434/v1"
     llm_api_key: str = "ollama"
-    llm_model: str = "qwen2.5:3b"
+    llm_model: str = "gemma3:4b"
     llm_timeout_seconds: float = 60.0
 
 

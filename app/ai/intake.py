@@ -17,10 +17,18 @@ PROMPT_VERSION = "intake_v1"
 
 
 class IntakeService:
-    def __init__(self, llm: LLMClient, *, max_attempts: int = 2, cache_size: int = 128) -> None:
+    def __init__(
+        self,
+        llm: LLMClient,
+        *,
+        prompt_version: str = PROMPT_VERSION,
+        max_attempts: int = 2,
+        cache_size: int = 128,
+    ) -> None:
         self.llm = llm
+        self.prompt_version = prompt_version
         self.max_attempts = max_attempts
-        self._system_prompt = load_prompt(PROMPT_VERSION)
+        self._system_prompt = load_prompt(prompt_version)
         self._cache: OrderedDict[str, IntakeResponse] = (
             OrderedDict()
         )
@@ -28,7 +36,7 @@ class IntakeService:
 
     async def extract(self, text: str) -> IntakeResponse:
         safe_text = redact_pii(text)
-        key = hashlib.sha256(f"{PROMPT_VERSION}\n{safe_text}".encode()).hexdigest()
+        key = hashlib.sha256(f"{self.prompt_version}\n{safe_text}".encode()).hexdigest()
         if key in self._cache:
             self._cache.move_to_end(key)
             hit = self._cache[key]
@@ -71,7 +79,7 @@ class IntakeService:
                 draft=draft,
                 meta=IntakeMeta(
                     model=reply.model,
-                    prompt_version=PROMPT_VERSION,
+                    prompt_version=self.prompt_version,
                     prompt_tokens=prompt_tokens,
                     completion_tokens=completion_tokens,
                     latency_ms=round(latency_ms, 2),
@@ -84,7 +92,7 @@ class IntakeService:
                 "intake extracted",
                 extra={
                     "model": reply.model,
-                    "prompt_version": PROMPT_VERSION,
+                    "prompt_version": self.prompt_version,
                     "prompt_tokens": prompt_tokens,
                     "completion_tokens": completion_tokens,
                     "attempts": attempt,

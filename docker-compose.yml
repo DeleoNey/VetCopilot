@@ -18,7 +18,7 @@ services:
       timeout: 3s
       retries: 10
   mongo:
-    image: mongo:8
+    image: mongo:7
     ports: ["27017:27017"]
     volumes: [mongodata:/data/db]
     healthcheck:

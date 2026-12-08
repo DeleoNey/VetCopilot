@@ -19,6 +19,7 @@ def _to_chunk(doc: dict) -> Chunk:
 
 class MongoChunkStore:
     def __init__(self, database: AsyncDatabase) -> None:
+        self.client = database.client
         self.documents = database["documents"]
         self.chunks = database["chunks"]
 
@@ -38,8 +39,12 @@ class MongoChunkStore:
         return doc["version"] if doc else None
 
     async def replace_document(self, doc_id: str, chunks: list[StoredChunk]) -> None:
-        await self.documents.delete_one({"doc_id": doc_id})
-        await self.chunks.delete_many({"doc_id": doc_id})
+        async with self.client.start_session() as session:
+            await session.with_transaction(lambda s: self._replace(s, doc_id, chunks))
+
+    async def _replace(self, session, doc_id: str, chunks: list[StoredChunk]) -> None:
+        await self.documents.delete_one({"doc_id": doc_id}, session=session)
+        await self.chunks.delete_many({"doc_id": doc_id}, session=session)
         if not chunks:
             return
         await self.chunks.insert_many(
@@ -55,10 +60,16 @@ class MongoChunkStore:
                     "embedding_model": c.embedding_model,
                 }
                 for c in chunks
-            ]
+            ],
+            session=session,
         )
         await self.documents.insert_one(
-            {"doc_id": doc_id, "title": chunks[0].chunk.title, "version": chunks[0].chunk.version}
+            {
+                "doc_id": doc_id,
+                "title": chunks[0].chunk.title,
+                "version": chunks[0].chunk.version,
+            },
+            session=session,
         )
 
     async def vector_search(self, embedding: list[float], k: int) -> list[ScoredChunk]:

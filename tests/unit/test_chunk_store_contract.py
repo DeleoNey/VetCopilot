@@ -1,5 +1,6 @@
 import os
 import uuid
+from contextlib import asynccontextmanager
 
 import pytest
 from pymongo import AsyncMongoClient, MongoClient
@@ -9,7 +10,7 @@ from app.rag.chunking import Chunk
 from app.rag.mongo_store import MongoChunkStore
 from app.rag.store import InMemoryChunkStore, StoredChunk
 
-MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
+MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017/?directConnection=true")
 
 
 def stored(doc_id: str, no: int, text: str, embedding: list[float], version: str = "v1"):
@@ -29,6 +30,27 @@ def mongo_available() -> bool:
     return True
 
 
+@asynccontextmanager
+async def open_mongo_store():
+    client = AsyncMongoClient(MONGO_URL)
+    name = f"test_{uuid.uuid4().hex[:8]}"
+    mongo_store = MongoChunkStore(client[name])
+    await mongo_store.ensure_indexes()
+    try:
+        yield mongo_store
+    finally:
+        await client.drop_database(name)
+        await client.close()
+
+
+@pytest.fixture
+async def mongo_store(mongo_available):
+    if not mongo_available:
+        pytest.skip("MongoDB is not reachable")
+    async with open_mongo_store() as mongo_store:
+        yield mongo_store
+
+
 @pytest.fixture(params=["memory", "mongo"])
 async def store(request, mongo_available):
     if request.param == "memory":
@@ -36,13 +58,8 @@ async def store(request, mongo_available):
         return
     if not mongo_available:
         pytest.skip("MongoDB is not reachable")
-    client = AsyncMongoClient(MONGO_URL)
-    name = f"test_{uuid.uuid4().hex[:8]}"
-    mongo_store = MongoChunkStore(client[name])
-    await mongo_store.ensure_indexes()
-    yield mongo_store
-    await client.drop_database(name)
-    await client.close()
+    async with open_mongo_store() as mongo_store:
+        yield mongo_store
 
 
 async def test_get_version_of_unknown_document_is_none(store):
@@ -95,3 +112,18 @@ async def test_chunks_per_document_is_sorted_by_count(store):
         "b", [stored("b", 0, "x", [1.0, 0.0]), stored("b", 1, "y", [0.0, 1.0])]
     )
     assert [(s.doc_id, s.chunks) for s in await store.chunks_per_document()] == [("b", 2), ("a", 1)]
+
+
+async def test_mongo_failed_replace_keeps_previous_version(mongo_store):
+    await mongo_store.replace_document("a", [stored("a", 0, "old text", [1.0, 0.0], "v1")])
+    duplicate_numbers = [
+        stored("a", 0, "new", [1.0, 0.0], "v2"),
+        stored("a", 0, "dup", [0.0, 1.0], "v2"),
+    ]
+
+    with pytest.raises(PyMongoError):
+        await mongo_store.replace_document("a", duplicate_numbers)
+
+    assert await mongo_store.get_version("a") == "v1"
+    hits = await mongo_store.keyword_search("old", k=5)
+    assert [h.chunk.text for h in hits] == ["old text"]

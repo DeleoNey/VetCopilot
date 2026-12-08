@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     llm_api_key: str = "ollama"
     llm_model: str = "gemma3:4b"
     llm_timeout_seconds: float = 60.0
-    mongo_url: str = "mongodb://localhost:27017"
+    mongo_url: str = "mongodb://localhost:27017/?directConnection=true"
     mongo_db: str = "vetcopilot"
     embedding_model: str = "nomic-embed-text"
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"

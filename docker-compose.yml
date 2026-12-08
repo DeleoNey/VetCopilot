@@ -5,7 +5,7 @@ x-app-env: &app-env
   CELERY_BROKER_URL: amqp://vet:vet@rabbitmq:5672//
   LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
   LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
-  MONGO_URL: mongodb://mongo:27017
+  MONGO_URL: mongodb://mongo:27017/?directConnection=true
 
 services:
   db:
@@ -19,10 +19,11 @@ services:
       retries: 10
   mongo:
     image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports: ["27017:27017"]
     volumes: [mongodata:/data/db]
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping:1}).ok"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"]
       interval: 5s
       timeout: 5s
       retries: 12

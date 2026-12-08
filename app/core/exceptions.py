@@ -53,6 +53,10 @@ class QueueUnavailableError(DomainError):
     message = "Job queue unavailable"
 
 
+class SearchUnavailableError(DomainError):
+    message = "Search service unavailable"
+
+
 _STATUS_BY_ERROR = {
     VisitNotFoundError: 404,
     PetNotFoundError: 404,
@@ -65,6 +69,7 @@ _STATUS_BY_ERROR = {
     LLMUnavailableError: 503,
     JobNotFoundError: 404,
     QueueUnavailableError: 503,
+    SearchUnavailableError: 503,
 }
 
 

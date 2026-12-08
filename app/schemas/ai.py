@@ -65,3 +65,26 @@ class JobOut(BaseModel):
     attempts: int
     created_at: datetime
     finished_at: datetime | None = None
+
+
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    k: int = Field(default=3, ge=1, le=10)
+    mode: Literal["hybrid", "vector", "keyword"] = "hybrid"
+
+
+class SearchResult(BaseModel):
+    doc_id: str
+    title: str
+    heading: str
+    chunk_no: int
+    version: str
+    text: str
+    score: float
+
+
+class SearchResponse(BaseModel):
+    query: str
+    results: list[SearchResult]

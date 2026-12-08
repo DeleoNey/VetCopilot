@@ -5,6 +5,7 @@ x-app-env: &app-env
   CELERY_BROKER_URL: amqp://vet:vet@rabbitmq:5672//
   LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
   LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+  MONGO_URL: mongodb://mongo:27017
 
 services:
   db:
@@ -16,6 +17,15 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+  mongo:
+    image: mongo:8
+    ports: ["27017:27017"]
+    volumes: [mongodata:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping:1}).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   rabbitmq:
     image: rabbitmq:4-management-alpine
     environment: {RABBITMQ_DEFAULT_USER: vet, RABBITMQ_DEFAULT_PASS: vet}
@@ -31,6 +41,7 @@ services:
     environment: *app-env
     depends_on:
       db: {condition: service_healthy}
+      mongo: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
     ports: ["8000:8000"]
     extra_hosts: ["host.docker.internal:host-gateway"]
@@ -46,3 +57,4 @@ services:
 volumes:
   pgdata:
   rabbitmqdata:
+  mongodata:

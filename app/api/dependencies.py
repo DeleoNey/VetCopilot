@@ -14,12 +14,16 @@ from app.core.exceptions import InactiveUserError, InvalidCredentialsError
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
 from app.models.user import User
+from app.rag.embeddings import OpenAICompatibleEmbedder
+from app.rag.mongo_store import MongoChunkStore
+from app.rag.retriever import Retriever
 from app.repositories.ai_job_repo import AIJobRepository
 from app.repositories.pet_repo import PetRepository
 from app.repositories.symptom_repo import SymptomRepository
 from app.repositories.user_repo import UserRepository
 from app.repositories.visit_repo import VisitRepository
 from app.services.ai_job_service import AIJobService
+from app.services.search_service import SearchService
 from app.services.user_service import UserService
 from app.services.visit_service import VisitService
 from app.worker.queue import CeleryJobQueue, JobQueue
@@ -130,3 +134,18 @@ def get_ai_job_service(
 
 
 AIJobServiceDep = Annotated[AIJobService, Depends(get_ai_job_service)]
+
+
+@lru_cache
+def get_search_service() -> SearchService:
+    embedder = OpenAICompatibleEmbedder(
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        model=settings.embedding_model,
+        timeout=settings.llm_timeout_seconds,
+    )
+    store = MongoChunkStore.from_url(settings.mongo_url, settings.mongo_db)
+    return SearchService(Retriever(embedder, store))
+
+
+SearchServiceDep = Annotated[SearchService, Depends(get_search_service)]

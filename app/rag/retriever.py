@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 
 from app.rag.chunking import Chunk
 from app.rag.embeddings import Embedder
@@ -24,6 +24,10 @@ def reciprocal_rank_fusion(rankings: list[list[ScoredChunk]], *, k: int = 60) ->
             chunks[key] = item.chunk
     ordered = sorted(scores, key=lambda key: scores[key], reverse=True)
     return [SearchHit(chunks[key], scores[key]) for key in ordered]
+
+
+class Searcher(Protocol):
+    async def search(self, query: str, *, k: int = 3, mode: Mode = "hybrid") -> list[SearchHit]: ...
 
 
 class Retriever:

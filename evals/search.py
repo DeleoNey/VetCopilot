@@ -4,10 +4,13 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from llama_index.core.base.embeddings.base import BaseEmbedding
+
 from app.rag.chunking import load_corpus
 from app.rag.embeddings import Embedder, HashingEmbedder
 from app.rag.ingest import ingest_documents
-from app.rag.retriever import Mode, Retriever
+from app.rag.llama_rag import HashingLlamaEmbedding, LlamaRetriever, ollama_embedding
+from app.rag.retriever import Mode, Retriever, Searcher
 from app.rag.store import InMemoryChunkStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +42,7 @@ def dedupe(doc_ids: list[str]) -> list[str]:
 
 
 async def evaluate(
-    retriever: Retriever, cases: list[dict], *, mode: Mode, depth: int = 10
+    retriever: Searcher, cases: list[dict], *, mode: Mode, depth: int = 10
 ) -> SearchMetrics:
     rr: list[float] = []
     for case in cases:
@@ -60,14 +63,18 @@ async def build_retriever(embedder: Embedder) -> Retriever:
     return Retriever(embedder, store)
 
 
-async def main(embedder: Embedder) -> None:
-    retriever = await build_retriever(embedder)
+async def main(embedder: Embedder, llama_embedding: BaseEmbedding) -> None:
     cases = load_cases()
+    implementations: dict[str, Searcher] = {
+        "custom": await build_retriever(embedder),
+        "llamaindex": LlamaRetriever.from_directory(CORPUS, llama_embedding),
+    }
     print(f"embedder={embedder.model} cases={len(cases)}")
-    print(f"{'mode':<10}{'hit@1':>8}{'hit@3':>8}{'mrr':>8}")
-    for mode in ("keyword", "vector", "hybrid"):
-        m = await evaluate(retriever, cases, mode=mode)
-        print(f"{mode:<10}{m.hit_at_1:>8.2f}{m.hit_at_3:>8.2f}{m.mrr:>8.2f}")
+    print(f"{'impl':<12}{'mode':<10}{'hit@1':>8}{'hit@3':>8}{'mrr':>8}")
+    for name, retriever in implementations.items():
+        for mode in ("keyword", "vector", "hybrid"):
+            m = await evaluate(retriever, cases, mode=mode)
+            print(f"{name:<12}{mode:<10}{m.hit_at_1:>8.2f}{m.hit_at_3:>8.2f}{m.mrr:>8.2f}")
 
 
 if __name__ == "__main__":
@@ -82,6 +89,8 @@ if __name__ == "__main__":
         chosen: Embedder = OpenAICompatibleEmbedder(
             settings.llm_base_url, settings.llm_api_key, args.model
         )
+        llama_chosen = ollama_embedding(settings.llm_base_url, settings.llm_api_key, args.model)
     else:
         chosen = HashingEmbedder()
-    asyncio.run(main(chosen))
+        llama_chosen = HashingLlamaEmbedding()
+    asyncio.run(main(chosen, llama_chosen))

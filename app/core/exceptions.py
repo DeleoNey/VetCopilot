@@ -65,6 +65,22 @@ class TriageNotAwaitingReviewError(DomainError):
     message = "Triage is not waiting for review"
 
 
+class InvalidSignatureError(DomainError):
+    message = "Invalid webhook signature"
+
+
+class WebhookNotConfiguredError(DomainError):
+    message = "Webhooks are not configured"
+
+
+class InvalidPayloadError(DomainError):
+    message = "Invalid webhook payload"
+
+
+class UnknownVetError(DomainError):
+    message = "Unknown vet_id"
+
+
 _STATUS_BY_ERROR = {
     VisitNotFoundError: 404,
     PetNotFoundError: 404,
@@ -79,6 +95,10 @@ _STATUS_BY_ERROR = {
     QueueUnavailableError: 503,
     SearchUnavailableError: 503,
     TriageNotFoundError: 404,
+    InvalidSignatureError: 401,
+    WebhookNotConfiguredError: 503,
+    UnknownVetError: 422,
+    InvalidPayloadError: 422,
     TriageNotAwaitingReviewError: 409,
 }
 
@@ -87,5 +107,9 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def handle_domain_error(request: Request, exc: DomainError) -> JSONResponse:
         status_code = _STATUS_BY_ERROR.get(type(exc), 400)
-        headers = {"WWW-Authenticate": "Bearer"} if status_code == 401 else None
+        headers = (
+            {"WWW-Authenticate": "Bearer"}
+            if status_code == 401 and not isinstance(exc, InvalidSignatureError)
+            else None
+        )
         return JSONResponse(status_code=status_code, content={"detail": str(exc)}, headers=headers)

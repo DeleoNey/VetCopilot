@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     mongo_db: str = "vetcopilot"
     embedding_model: str = "nomic-embed-text"
     checkpoint_db: str = "checkpoints.db"
+    webhook_secret: str = ""
+    dynamodb_endpoint: str | None = None
+    aws_region: str = "eu-central-1"
+    webhook_events_table: str = "webhook_events"
+    webhook_deliveries_table: str = "webhook_deliveries"
+    webhook_event_ttl_seconds: int = 86400
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_time_limit: int = 120
     celery_max_retries: int = 3

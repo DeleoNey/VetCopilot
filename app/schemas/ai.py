@@ -134,3 +134,17 @@ class TriageResponse(BaseModel):
     status: Literal["completed", "awaiting_review"]
     result: TriageResultOut | None = None
     pending: PendingReview | None = None
+
+
+class WebhookMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: Annotated[str, StringConstraints(min_length=1, max_length=128, pattern=r"^[\w.:-]+$")]
+    vet_id: int = Field(gt=0)
+    text: MessageText
+
+
+class WebhookAccepted(BaseModel):
+    event_id: str
+    job_id: uuid.UUID | None
+    duplicate: bool

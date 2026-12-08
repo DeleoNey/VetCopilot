@@ -28,6 +28,9 @@ from app.services.search_service import SearchService
 from app.services.triage_service import TriageService
 from app.services.user_service import UserService
 from app.services.visit_service import VisitService
+from app.services.webhook_service import WebhookService
+from app.webhooks.store import DynamoEventStore, EventStore
+from app.webhooks.tables import make_client
 from app.worker.queue import CeleryJobQueue, JobQueue
 
 
@@ -168,3 +171,20 @@ def get_triage_service(
 
 
 TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]
+
+
+@lru_cache
+def get_event_store() -> EventStore:
+    client = make_client(settings.aws_region, settings.dynamodb_endpoint)
+    return DynamoEventStore(client, settings.webhook_events_table)
+
+
+def get_webhook_service(
+    jobs: Annotated[AIJobService, Depends(get_ai_job_service)],
+    events: Annotated[EventStore, Depends(get_event_store)],
+    users: Annotated[UserRepository, Depends(get_user_repo)],
+) -> WebhookService:
+    return WebhookService(settings.webhook_secret, events, jobs, users)
+
+
+WebhookServiceDep = Annotated[WebhookService, Depends(get_webhook_service)]

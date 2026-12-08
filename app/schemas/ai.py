@@ -88,3 +88,49 @@ class SearchResult(BaseModel):
 class SearchResponse(BaseModel):
     query: str
     results: list[SearchResult]
+
+
+class TriageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: MessageText
+    pet_id: int | None = Field(default=None, gt=0)
+
+
+class TriageReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    level: Literal["urgent", "soon", "routine"] | None = None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+
+class TriageCitation(BaseModel):
+    doc_id: str
+    title: str
+    heading: str
+    chunk_no: int
+
+
+class TriageResultOut(BaseModel):
+    level: Literal["urgent", "soon", "routine"]
+    reasons: list[str]
+    red_flags: list[str]
+    citations: list[TriageCitation]
+    confidence: float
+    needs_human_review: bool
+    reviewed: bool
+    reviewer_note: str | None = None
+
+
+class PendingReview(BaseModel):
+    level: Literal["urgent", "soon", "routine"]
+    reasons: list[str]
+    red_flags: list[str]
+    confidence: float
+
+
+class TriageResponse(BaseModel):
+    triage_id: uuid.UUID
+    status: Literal["completed", "awaiting_review"]
+    result: TriageResultOut | None = None
+    pending: PendingReview | None = None

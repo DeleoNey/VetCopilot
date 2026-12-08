@@ -2,8 +2,9 @@ from collections.abc import AsyncGenerator
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from fastapi.security import OAuth2PasswordBearer
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.intake import IntakeService
@@ -24,6 +25,7 @@ from app.repositories.user_repo import UserRepository
 from app.repositories.visit_repo import VisitRepository
 from app.services.ai_job_service import AIJobService
 from app.services.search_service import SearchService
+from app.services.triage_service import TriageService
 from app.services.user_service import UserService
 from app.services.visit_service import VisitService
 from app.worker.queue import CeleryJobQueue, JobQueue
@@ -116,7 +118,7 @@ def get_llm_client() -> LLMClient:
 
 @lru_cache
 def get_intake_service() -> IntakeService:
-    return IntakeService(get_llm_client())
+    return IntakeService(get_llm_client(), prompt_version=settings.intake_prompt_version)
 
 
 IntakeServiceDep = Annotated[IntakeService, Depends(get_intake_service)]
@@ -149,3 +151,20 @@ def get_search_service() -> SearchService:
 
 
 SearchServiceDep = Annotated[SearchService, Depends(get_search_service)]
+
+
+def get_checkpointer(request: Request) -> BaseCheckpointSaver:
+    return request.app.state.checkpointer
+
+
+def get_triage_service(
+    db: DbSession,
+    intake: Annotated[IntakeService, Depends(get_intake_service)],
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+    search: Annotated[SearchService, Depends(get_search_service)],
+    checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
+) -> TriageService:
+    return TriageService(db, intake, llm, search.retriever, checkpointer)
+
+
+TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]

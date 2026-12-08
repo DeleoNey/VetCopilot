@@ -14,9 +14,11 @@ class Settings(BaseSettings):
     llm_api_key: str = "ollama"
     llm_model: str = "gemma3:4b"
     llm_timeout_seconds: float = 60.0
+    intake_prompt_version: str = "intake_v2"
     mongo_url: str = "mongodb://localhost:27017/?directConnection=true"
     mongo_db: str = "vetcopilot"
     embedding_model: str = "nomic-embed-text"
+    checkpoint_db: str = "checkpoints.db"
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_time_limit: int = 120
     celery_max_retries: int = 3

@@ -30,3 +30,4 @@ _backup/
 *.db
 
 evals/results/
+checkpoints.db*

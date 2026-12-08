@@ -37,6 +37,7 @@ class TriageResult(BaseModel):
 
 class TriageState(TypedDict, total=False):
     text: str
+    vet_id: int
     pet_id: int | None
     draft: dict
     red_flags_suspicious: bool

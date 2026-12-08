@@ -2,7 +2,13 @@ import uuid
 
 from fastapi import APIRouter, status
 
-from app.api.dependencies import AIJobServiceDep, CurrentVet, IntakeServiceDep, SearchServiceDep
+from app.api.dependencies import (
+    AIJobServiceDep,
+    CurrentVet,
+    IntakeServiceDep,
+    SearchServiceDep,
+    TriageServiceDep,
+)
 from app.schemas.ai import (
     IntakeRequest,
     IntakeResponse,
@@ -11,6 +17,9 @@ from app.schemas.ai import (
     SearchRequest,
     SearchResponse,
     SearchResult,
+    TriageRequest,
+    TriageResponse,
+    TriageReviewRequest,
 )
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -50,3 +59,20 @@ async def search(data: SearchRequest, service: SearchServiceDep, vet: CurrentVet
             for h in hits
         ],
     )
+
+
+@router.post("/triage", response_model=TriageResponse)
+async def triage(data: TriageRequest, service: TriageServiceDep, vet: CurrentVet):
+    return await service.start(vet.id, data.text, data.pet_id)
+
+
+@router.get("/triage/{triage_id}", response_model=TriageResponse)
+async def get_triage(triage_id: uuid.UUID, service: TriageServiceDep, vet: CurrentVet):
+    return await service.get(vet.id, triage_id)
+
+
+@router.post("/triage/{triage_id}/review", response_model=TriageResponse)
+async def review_triage(
+    triage_id: uuid.UUID, data: TriageReviewRequest, service: TriageServiceDep, vet: CurrentVet
+):
+    return await service.review(vet.id, triage_id, data.level, data.note)

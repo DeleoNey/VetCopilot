@@ -1,0 +1,115 @@
+import logging
+import uuid
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.types import Command
+from pymongo.errors import PyMongoError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agents.triage.deps import PetInfo, TriageDeps
+from app.agents.triage.graph import build_triage_graph, run_config
+from app.ai.intake import IntakeService
+from app.ai.llm.base import LLMClient
+from app.core.exceptions import (
+    SearchUnavailableError,
+    TriageNotAwaitingReviewError,
+    TriageNotFoundError,
+)
+from app.rag.embeddings import EmbeddingError
+from app.rag.retriever import Searcher
+from app.repositories.pet_repo import PetRepository
+from app.repositories.visit_repo import VisitRepository
+from app.schemas.ai import PendingReview, TriageResponse, TriageResultOut
+
+logger = logging.getLogger(__name__)
+
+HISTORY_DAYS = 90
+
+
+class TriageService:
+    def __init__(
+        self,
+        session: AsyncSession,
+        intake: IntakeService,
+        llm: LLMClient,
+        retriever: Searcher,
+        checkpointer: BaseCheckpointSaver,
+    ) -> None:
+        self.session = session
+        self.intake = intake
+        self.llm = llm
+        self.retriever = retriever
+        self.checkpointer = checkpointer
+
+    async def _find_pet(self, pet_id: int) -> PetInfo | None:
+        pet = await PetRepository(self.session).get_with_owner(pet_id)
+        return PetInfo(pet.name, pet.species) if pet else None
+
+    async def _history(self, pet_id: int) -> list[str]:
+        visits = await VisitRepository(self.session).list_for_pet_since(pet_id, HISTORY_DAYS)
+        return [f"{v.visit_date:%Y-%m-%d}: {', '.join(s.name for s in v.symptoms)}" for v in visits]
+
+    def _graph(self):
+        deps = TriageDeps(
+            intake=self.intake,
+            llm=self.llm,
+            retriever=self.retriever,
+            find_pet=self._find_pet,
+            pet_history=self._history,
+        )
+        return build_triage_graph(deps, self.checkpointer)
+
+    async def start(self, vet_id: int, text: str, pet_id: int | None) -> TriageResponse:
+        triage_id = uuid.uuid4()
+        graph = self._graph()
+        try:
+            await graph.ainvoke(
+                {"text": text, "pet_id": pet_id, "vet_id": vet_id}, run_config(str(triage_id))
+            )
+        except (EmbeddingError, PyMongoError) as exc:
+            logger.warning("triage retrieval failed", extra={"error": type(exc).__name__})
+            raise SearchUnavailableError() from exc
+        return await self._response(graph, triage_id)
+
+    async def get(self, vet_id: int, triage_id: uuid.UUID) -> TriageResponse:
+        graph = self._graph()
+        await self._owned_snapshot(graph, vet_id, triage_id)
+        return await self._response(graph, triage_id)
+
+    async def review(
+        self, vet_id: int, triage_id: uuid.UUID, level: str | None, note: str | None
+    ) -> TriageResponse:
+        graph = self._graph()
+        snapshot = await self._owned_snapshot(graph, vet_id, triage_id)
+        if snapshot.next != ("human_review",):
+            raise TriageNotAwaitingReviewError()
+        decision = {"level": level, "note": note, "reviewer_id": vet_id}
+        await graph.ainvoke(Command(resume=decision), run_config(str(triage_id)))
+        return await self._response(graph, triage_id)
+
+    async def _owned_snapshot(self, graph, vet_id: int, triage_id: uuid.UUID):
+        snapshot = await graph.aget_state(run_config(str(triage_id)))
+        if not snapshot.values or snapshot.values.get("vet_id") != vet_id:
+            raise TriageNotFoundError()
+        return snapshot
+
+    async def _response(self, graph, triage_id: uuid.UUID) -> TriageResponse:
+        snapshot = await graph.aget_state(run_config(str(triage_id)))
+        values = snapshot.values
+        if snapshot.next:
+            assessment = values["assessment"]
+            return TriageResponse(
+                triage_id=triage_id,
+                status="awaiting_review",
+                pending=PendingReview(
+                    level=assessment["level"],
+                    reasons=assessment["reasons"],
+                    red_flags=values["draft"]["red_flags"],
+                    confidence=assessment["confidence"],
+                ),
+            )
+        return TriageResponse(
+            triage_id=triage_id,
+            status="completed",
+            result=TriageResultOut(**values["result"]),
+        )

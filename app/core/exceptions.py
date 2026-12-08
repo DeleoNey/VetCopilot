@@ -57,6 +57,14 @@ class SearchUnavailableError(DomainError):
     message = "Search service unavailable"
 
 
+class TriageNotFoundError(DomainError):
+    message = "Triage not found"
+
+
+class TriageNotAwaitingReviewError(DomainError):
+    message = "Triage is not waiting for review"
+
+
 _STATUS_BY_ERROR = {
     VisitNotFoundError: 404,
     PetNotFoundError: 404,
@@ -70,6 +78,8 @@ _STATUS_BY_ERROR = {
     JobNotFoundError: 404,
     QueueUnavailableError: 503,
     SearchUnavailableError: 503,
+    TriageNotFoundError: 404,
+    TriageNotAwaitingReviewError: 409,
 }
 
 

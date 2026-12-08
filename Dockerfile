@@ -14,7 +14,7 @@ COPY app ./app
 COPY scripts ./scripts
 COPY corpus ./corpus
 
-RUN useradd --system --no-create-home appuser
+RUN useradd --system --no-create-home appuser && mkdir /data && chown appuser /data
 USER appuser
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && fastapi run app/main.py --host 0.0.0.0 --port 8000"]

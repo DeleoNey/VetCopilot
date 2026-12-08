@@ -265,3 +265,36 @@ async def test_interrupted_run_survives_restart_with_sqlite_checkpoint(make_grap
     assert out["result"]["level"] == "urgent"
     assert out["result"]["reviewed"] is True
     assert intake_llm.calls == [] and assess_llm.calls == []
+
+
+COPIED_FLAGS = [
+    "difficulty breathing",
+    "seizure",
+    "collapse",
+    "blood in vomit",
+    "blood in stool",
+    "unable to urinate",
+]
+
+
+async def test_red_flags_copied_from_prompt_are_ignored_but_force_review(make_graph):
+    graph, _, assess_llm = make_graph(
+        [draft(red_flags=COPIED_FLAGS)], [assessment(level="routine", confidence=0.95)]
+    )
+
+    out = await graph.ainvoke({"text": "nails are long", "pet_id": 1}, config())
+
+    snapshot = await graph.aget_state(config())
+    assert snapshot.values["assessment"]["level"] == "routine"
+    assert snapshot.values["draft"]["red_flags"] == []
+    assert json.loads(assess_llm.calls[0].messages[1].content)["case"]["red_flags"] == []
+    assert "__interrupt__" in out
+
+
+async def test_few_red_flags_are_trusted(make_graph):
+    graph, _, _ = make_graph(
+        [draft(red_flags=COPIED_FLAGS[:3])], [assessment(level="routine", confidence=0.95)]
+    )
+    await graph.ainvoke({"text": "collapse and seizure", "pet_id": 1}, config())
+    snapshot = await graph.aget_state(config())
+    assert snapshot.values["assessment"]["level"] == "urgent"

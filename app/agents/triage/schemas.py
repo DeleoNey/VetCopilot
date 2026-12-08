@@ -39,6 +39,7 @@ class TriageState(TypedDict, total=False):
     text: str
     pet_id: int | None
     draft: dict
+    red_flags_suspicious: bool
     pet: dict | None
     history: list[str]
     guidelines: list[dict]

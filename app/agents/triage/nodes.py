@@ -21,6 +21,7 @@ from app.core.exceptions import LLMUnavailableError, PetNotFoundError
 logger = logging.getLogger(__name__)
 
 PROMPT_VERSION = "triage_v1"
+MAX_CREDIBLE_RED_FLAGS = 4
 MAX_ASSESS_ATTEMPTS = 2
 SAFE_FALLBACK = Assessment(
     level="urgent",
@@ -46,8 +47,14 @@ class TriageNodes:
     async def parse_intake(self, state: TriageState) -> dict[str, Any]:
         response = await self.deps.intake.extract(state["text"])
         used = (response.meta.prompt_tokens or 0) + (response.meta.completion_tokens or 0)
+        draft = response.draft.model_dump()
+        suspicious = len(draft["red_flags"]) > MAX_CREDIBLE_RED_FLAGS
+        if suspicious:
+            logger.warning("red flags look copied from the prompt; ignoring them")
+            draft["red_flags"] = []
         return {
-            "draft": response.draft.model_dump(),
+            "draft": draft,
+            "red_flags_suspicious": suspicious,
             "tokens_used": state.get("tokens_used", 0) + used,
         }
 
@@ -138,7 +145,11 @@ class TriageNodes:
         confidence = assessment.confidence
         if assessment.citations and not valid:
             confidence = min(confidence, 0.5)
-        needs_review = level == "urgent" or confidence < self.deps.confidence_threshold
+        needs_review = (
+            level == "urgent"
+            or confidence < self.deps.confidence_threshold
+            or state.get("red_flags_suspicious", False)
+        )
         return {
             "assessment": {
                 "level": level,

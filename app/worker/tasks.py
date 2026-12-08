@@ -29,3 +29,36 @@ def run_intake_job(self, job_id: str) -> str:
     except RetryableJobError as exc:
         countdown = min(2**self.request.retries * 5, 300)
         raise self.retry(exc=exc, countdown=countdown, jitter=True) from exc
+
+
+async def _deliver(event: dict, attempt: int) -> str:
+    import httpx
+
+    from app.api.dependencies import get_delivery_log
+    from app.webhooks.outbound import deliver_once
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        return await deliver_once(
+            client,
+            get_delivery_log(),
+            url=settings.crm_webhook_url,
+            secret=settings.crm_webhook_secret,
+            event=event,
+            attempt=attempt,
+            max_attempts=settings.outbound_max_attempts,
+        )
+
+
+@celery_app.task(
+    bind=True,
+    name="ai.deliver_triage_webhook",
+    max_retries=settings.outbound_max_attempts - 1,
+)
+def deliver_triage_webhook(self, event: dict) -> str:
+    from app.webhooks.outbound import backoff_seconds
+
+    attempt = self.request.retries + 1
+    outcome = asyncio.run(_deliver(event, attempt))
+    if outcome == "retry":
+        raise self.retry(countdown=backoff_seconds(attempt))
+    return outcome

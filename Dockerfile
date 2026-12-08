@@ -13,6 +13,7 @@ COPY alembic ./alembic
 COPY app ./app
 COPY scripts ./scripts
 COPY corpus ./corpus
+COPY crm_mock ./crm_mock
 
 RUN useradd --system --no-create-home appuser && mkdir /data && chown appuser /data
 USER appuser

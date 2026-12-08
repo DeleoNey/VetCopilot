@@ -244,3 +244,65 @@ async def test_retrieval_failure_is_503(client, override_db):
     app.dependency_overrides[get_llm_client] = lambda: FakeLLM([])
 
     assert (await client.post(URL, json={"text": "Rex vomited"})).status_code == 503
+
+
+class RecordingNotifier:
+    def __init__(self, fail: bool = False) -> None:
+        self.sent: list[tuple[uuid.UUID, dict]] = []
+        self.fail = fail
+
+    async def triage_completed(self, triage_id, result):
+        if self.fail:
+            raise ConnectionError("broker down")
+        self.sent.append((triage_id, result))
+
+
+@pytest.fixture
+def notifier():
+    from app.api.dependencies import get_completion_notifier
+
+    n = RecordingNotifier()
+    app.dependency_overrides[get_completion_notifier] = lambda: n
+    return n
+
+
+async def test_completed_triage_notifies_once(client, install, notifier):
+    install([draft()], [assessment()])
+
+    body = (await client.post(URL, json={"text": "Rex vomited once"})).json()
+
+    assert len(notifier.sent) == 1
+    assert str(notifier.sent[0][0]) == body["triage_id"]
+    assert notifier.sent[0][1]["level"] == "routine"
+
+
+async def test_urgent_triage_notifies_only_after_review(client, install, notifier):
+    install([draft(red_flags=["seizure"])], [assessment(level="urgent")])
+    triage_id = (await client.post(URL, json={"text": "Rex had a seizure"})).json()["triage_id"]
+    assert notifier.sent == []
+
+    await client.post(f"{URL}/{triage_id}/review", json={})
+
+    assert len(notifier.sent) == 1
+    assert notifier.sent[0][1]["reviewed"] is True
+
+
+async def test_get_does_not_resend_notification(client, install, notifier):
+    install([draft()], [assessment()])
+    triage_id = (await client.post(URL, json={"text": "Rex vomited once"})).json()["triage_id"]
+
+    await client.get(f"{URL}/{triage_id}")
+
+    assert len(notifier.sent) == 1
+
+
+async def test_notification_failure_does_not_break_the_response(client, install):
+    from app.api.dependencies import get_completion_notifier
+
+    install([draft()], [assessment()])
+    app.dependency_overrides[get_completion_notifier] = lambda: RecordingNotifier(fail=True)
+
+    response = await client.post(URL, json={"text": "Rex vomited once"})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"

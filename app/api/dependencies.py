@@ -29,8 +29,10 @@ from app.services.triage_service import TriageService
 from app.services.user_service import UserService
 from app.services.visit_service import VisitService
 from app.services.webhook_service import WebhookService
-from app.webhooks.store import DynamoEventStore, EventStore
+from app.webhooks.outbound import DeliveryLog
+from app.webhooks.store import DynamoDeliveryLog, DynamoEventStore, EventStore
 from app.webhooks.tables import make_client
+from app.worker.notifier import CeleryCompletionNotifier, CompletionNotifier
 from app.worker.queue import CeleryJobQueue, JobQueue
 
 
@@ -160,14 +162,27 @@ def get_checkpointer(request: Request) -> BaseCheckpointSaver:
     return request.app.state.checkpointer
 
 
+def get_completion_notifier() -> CompletionNotifier | None:
+    if not settings.crm_webhook_url:
+        return None
+    return CeleryCompletionNotifier()
+
+
+@lru_cache
+def get_delivery_log() -> DeliveryLog:
+    client = make_client(settings.aws_region, settings.dynamodb_endpoint)
+    return DynamoDeliveryLog(client, settings.webhook_deliveries_table)
+
+
 def get_triage_service(
     db: DbSession,
     intake: Annotated[IntakeService, Depends(get_intake_service)],
     llm: Annotated[LLMClient, Depends(get_llm_client)],
     search: Annotated[SearchService, Depends(get_search_service)],
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
+    notifier: Annotated[CompletionNotifier | None, Depends(get_completion_notifier)],
 ) -> TriageService:
-    return TriageService(db, intake, llm, search.retriever, checkpointer)
+    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier)
 
 
 TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]

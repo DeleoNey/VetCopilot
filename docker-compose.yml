@@ -6,6 +6,13 @@ x-app-env: &app-env
   LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
   LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
   CHECKPOINT_DB: /data/checkpoints.db
+  WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+  DYNAMODB_ENDPOINT: http://dynamodb:8000
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  AWS_REGION: eu-central-1
+  CRM_WEBHOOK_URL: http://crm:9000/webhooks/triage
+  CRM_WEBHOOK_SECRET: ${CRM_WEBHOOK_SECRET:-}
   MONGO_URL: mongodb://mongo:27017/?directConnection=true
 
 services:
@@ -28,6 +35,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+    ports: ["8001:8000"]
+  dynamodb-init:
+    build: .
+    command: ["python", "-m", "app.webhooks.cli"]
+    environment: *app-env
+    depends_on: [dynamodb]
+    restart: "no"
+  crm:
+    build: .
+    command: ["uvicorn", "crm_mock.main:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment:
+      CRM_WEBHOOK_SECRET: ${CRM_WEBHOOK_SECRET:-}
+      CRM_FAIL_FIRST: ${CRM_FAIL_FIRST:-0}
+    ports: ["9000:9000"]
   rabbitmq:
     image: rabbitmq:4-management-alpine
     environment: {RABBITMQ_DEFAULT_USER: vet, RABBITMQ_DEFAULT_PASS: vet}

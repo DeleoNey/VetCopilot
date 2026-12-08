@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     webhook_events_table: str = "webhook_events"
     webhook_deliveries_table: str = "webhook_deliveries"
     webhook_event_ttl_seconds: int = 86400
+    crm_webhook_url: str | None = None
+    crm_webhook_secret: str = ""
+    outbound_max_attempts: int = 5
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_time_limit: int = 120
     celery_max_retries: int = 3

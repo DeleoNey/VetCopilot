@@ -5,6 +5,8 @@ from typing import Any, Protocol
 
 from botocore.exceptions import ClientError
 
+from app.webhooks.types import DeliveryAttempt
+
 
 class EventStore(Protocol):
     async def claim(self, event_id: str, *, ttl_seconds: int) -> bool: ...
@@ -100,3 +102,56 @@ class DynamoEventStore:
         if item is None:
             return None
         return {key: int(value["N"]) if "N" in value else value["S"] for key, value in item.items()}
+
+
+class DynamoDeliveryLog:
+    def __init__(self, client: Any, table: str) -> None:
+        self.client = client
+        self.table = table
+
+    async def record(self, attempt: DeliveryAttempt) -> None:
+        item: dict[str, Any] = {
+            "triage_id": {"S": attempt.triage_id},
+            "attempt": {"N": str(attempt.attempt)},
+            "status": {"S": attempt.status},
+            "attempted_at": {"S": attempt.attempted_at},
+        }
+        if attempt.http_status is not None:
+            item["http_status"] = {"N": str(attempt.http_status)}
+        if attempt.error:
+            item["error"] = {"S": attempt.error}
+        await asyncio.to_thread(self.client.put_item, TableName=self.table, Item=item)
+
+    async def for_triage(self, triage_id: str) -> list[DeliveryAttempt]:
+        response = await asyncio.to_thread(
+            self.client.query,
+            TableName=self.table,
+            KeyConditionExpression="triage_id = :t",
+            ExpressionAttributeValues={":t": {"S": triage_id}},
+            ScanIndexForward=True,
+        )
+        return [_to_attempt(item) for item in response["Items"]]
+
+    async def recent_failed(self, limit: int = 20) -> list[DeliveryAttempt]:
+        response = await asyncio.to_thread(
+            self.client.query,
+            TableName=self.table,
+            IndexName="status-time-index",
+            KeyConditionExpression="#s = :failed",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":failed": {"S": "failed"}},
+            ScanIndexForward=False,
+            Limit=limit,
+        )
+        return [_to_attempt(item) for item in response["Items"]]
+
+
+def _to_attempt(item: dict[str, Any]) -> DeliveryAttempt:
+    return DeliveryAttempt(
+        triage_id=item["triage_id"]["S"],
+        attempt=int(item["attempt"]["N"]),
+        status=item["status"]["S"],
+        http_status=int(item["http_status"]["N"]) if "http_status" in item else None,
+        error=item["error"]["S"] if "error" in item else None,
+        attempted_at=item["attempted_at"]["S"],
+    )

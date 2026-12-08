@@ -1,4 +1,3 @@
-import asyncio
 import json
 import time
 import uuid
@@ -85,17 +84,6 @@ async def test_second_delivery_of_same_event_is_ignored(anon_client, vet, queue,
     assert first.status_code == second.status_code == 202
     assert second.json() == {"event_id": "evt-1", "job_id": None, "duplicate": True}
     assert len(queue.sent) == 1
-    assert await count_jobs(db) == 1
-
-
-async def test_simultaneous_double_delivery_creates_one_job(anon_client, vet, queue, events, db):
-    request = signed_request(payload())
-
-    responses = await asyncio.gather(
-        anon_client.post(URL, **request), anon_client.post(URL, **request)
-    )
-
-    assert sorted(r.json()["duplicate"] for r in responses) == [False, True]
     assert await count_jobs(db) == 1
 
 

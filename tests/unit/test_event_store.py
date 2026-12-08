@@ -1,3 +1,4 @@
+import asyncio
 import time
 import uuid
 
@@ -30,6 +31,11 @@ def store(request):
 async def test_first_claim_wins_second_loses(store):
     assert await store.claim("e1", ttl_seconds=60) is True
     assert await store.claim("e1", ttl_seconds=60) is False
+
+
+async def test_concurrent_claims_of_one_event_have_exactly_one_winner(store):
+    results = await asyncio.gather(*(store.claim("e1", ttl_seconds=60) for _ in range(10)))
+    assert results.count(True) == 1
 
 
 async def test_different_events_do_not_conflict(store):

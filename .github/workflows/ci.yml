@@ -74,7 +74,7 @@ jobs:
           uv run pytest -q -rs tests/integration tests/agents/test_triage_graph.py tests/unit/test_chunk_store_contract.py \
             tests/unit/test_event_store.py | tee skipped.txt
           ! grep -q "SKIPPED" skipped.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage.xml

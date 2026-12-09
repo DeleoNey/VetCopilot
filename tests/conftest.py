@@ -1,1 +1,4 @@
-# Спільні фікстури для всіх тестів (клієнт для API-тестів — у tests/api/conftest.py)
+import os
+
+os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key-0123456789abcdef")

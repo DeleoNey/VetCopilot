@@ -1,21 +1,104 @@
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://vet:vet@db:5432/vet
+  SECRET_KEY: ${SECRET_KEY:?задай SECRET_KEY у файлі .env}
+  LOG_LEVEL: INFO
+  CELERY_BROKER_URL: amqp://vet:vet@rabbitmq:5672//
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
+  CHECKPOINT_URL: postgresql://vet:vet@db:5432/vet
+  REDIS_URL: redis://redis:6379/0
+  WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+  DYNAMODB_ENDPOINT: http://dynamodb:8000
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  AWS_REGION: eu-central-1
+  CRM_WEBHOOK_URL: http://crm:9000/webhooks/triage
+  CRM_WEBHOOK_SECRET: ${CRM_WEBHOOK_SECRET:-}
+  MONGO_URL: mongodb://mongo:27017/?directConnection=true
+
 services:
   db:
     image: postgres:17-alpine
     environment: {POSTGRES_USER: vet, POSTGRES_PASSWORD: vet, POSTGRES_DB: vet}
+    ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vet -d vet"]
       interval: 3s
       timeout: 3s
       retries: 10
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports: ["27017:27017"]
+    volumes: [mongodata:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}).ok }"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    user: root
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/data"]
+    ports: ["8001:8000"]
+    volumes: [dynamodata:/data]
+  dynamodb-init:
+    build: .
+    command: ["sh", "-c", "until python -m app.webhooks.cli; do sleep 2; done"]
+    environment: *app-env
+    depends_on: [dynamodb]
+    restart: "no"
+  crm:
+    build: .
+    command: ["uvicorn", "crm_mock.main:app", "--host", "0.0.0.0", "--port", "9000"]
+    environment:
+      CRM_WEBHOOK_SECRET: ${CRM_WEBHOOK_SECRET:-}
+      CRM_FAIL_FIRST: ${CRM_FAIL_FIRST:-0}
+    ports: ["9000:9000"]
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment: {RABBITMQ_DEFAULT_USER: vet, RABBITMQ_DEFAULT_PASS: vet}
+    ports: ["5672:5672", "15672:15672"]
+    volumes: [rabbitmqdata:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   api:
     build: .
-    environment:
-      DATABASE_URL: postgresql+asyncpg://vet:vet@db:5432/vet
-      SECRET_KEY: ${SECRET_KEY:?задай SECRET_KEY у файлі .env}
-      LOG_LEVEL: INFO
+    environment: *app-env
     depends_on:
       db: {condition: service_healthy}
+      mongo: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      dynamodb-init: {condition: service_completed_successfully}
     ports: ["8000:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  worker:
+    build: .
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "-Q", "ai", "-c", "1", "--loglevel=INFO"]
+    environment: *app-env
+    depends_on:
+      db: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
 volumes:
   pgdata:
+  rabbitmqdata:
+  mongodata:
+  redisdata:
+  dynamodata:

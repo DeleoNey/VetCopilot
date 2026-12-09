@@ -7,7 +7,6 @@ from sqlalchemy.orm import joinedload, selectinload
 from app.models.symptom import Symptom
 from app.models.visit import Visit
 
-# колекція -> selectinload (другий запит WHERE ... IN), багато-до-одного -> joinedload (JOIN)
 _EAGER = (selectinload(Visit.symptoms), joinedload(Visit.vet))
 
 

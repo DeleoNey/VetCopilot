@@ -1,4 +1,3 @@
-# ДЗ 5: непрозорий курсор для keyset-пагінації
 import base64
 from datetime import UTC, datetime
 
@@ -18,7 +17,6 @@ def test_roundtrip_with_timezone_aware_date():
 
 
 def test_roundtrip_with_naive_date():
-    """SQLite повертає дати без часового поясу."""
     moment = datetime(2026, 11, 20, 10, 30, 15)
     assert decode_cursor(encode_cursor(moment, 7)) == (moment, 7)
 

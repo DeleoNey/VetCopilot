@@ -1,4 +1,3 @@
-# ДЗ 5: request_id у відповіді та в логах усіх шарів
 import asyncio
 import logging
 import re
@@ -22,7 +21,6 @@ async def test_client_supplied_request_id_is_echoed(anon_client):
 
 
 async def test_unsafe_request_id_is_replaced(anon_client):
-    """Захист від log injection: пробіли, ';' та надто довгі значення не приймаємо."""
     for bad in ("has space", "semi;colon", "x" * 65):
         response = await anon_client.get("/", headers={"X-Request-ID": bad})
         assert response.headers["X-Request-ID"] != bad
@@ -45,7 +43,6 @@ async def test_access_log_contains_request_details(anon_client, caplog):
 
 
 async def test_service_logs_carry_the_same_request_id(client, pet, caplog):
-    """Сервіс нічого не знає про HTTP, а його лог має request_id (через ContextVar)."""
     caplog.set_level(logging.INFO)
     payload = {
         "pet_id": pet.id,

@@ -1,0 +1,85 @@
+name: CI
+on:
+  push: {branches: [dev, main]}
+  pull_request: {branches: [dev, main]}
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_USER: vet, POSTGRES_PASSWORD: vet, POSTGRES_DB: vet}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vet -d vet" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4-management-alpine
+        env: {RABBITMQ_DEFAULT_USER: vet, RABBITMQ_DEFAULT_PASS: vet}
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s
+          --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports: ["8000:8000"]
+    env:
+      TEST_POSTGRES_URL: postgresql+asyncpg://vet:vet@localhost:5432/vet
+      CELERY_BROKER_URL: amqp://vet:vet@localhost:5672//
+      TEST_DYNAMODB_ENDPOINT: http://localhost:8000
+      TEST_REDIS_URL: redis://localhost:6379/0
+      MONGO_URL: mongodb://localhost:27017/?directConnection=true
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Start MongoDB as a single-node replica set (needed for transactions)
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          until docker exec mongo mongosh --quiet --eval "db.runCommand({ping:1}).ok" >/dev/null 2>&1; do sleep 2; done
+          docker exec mongo mongosh --quiet --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]})"
+          until docker exec mongo mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true; do sleep 2; done
+      - name: Tests with coverage (integration tests run against the services above)
+        run: >-
+          uv run pytest -ra --cov=app --cov=lambdas --cov-report=term-missing
+          --cov-report=xml --cov-fail-under=90
+      - name: No integration test may be silently skipped in CI
+        shell: bash
+        run: |
+          uv run pytest -q -rs tests/integration tests/agents/test_triage_graph.py tests/unit/test_chunk_store_contract.py \
+            tests/unit/test_event_store.py | tee skipped.txt
+          ! grep -q "SKIPPED" skipped.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vet-clinic-api .

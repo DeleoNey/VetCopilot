@@ -1,0 +1,22 @@
+{"id": "s01", "question": "My dog has been vomiting all day, how long should I wait before seeing a vet", "doc_id": "vomiting-in-dogs"}
+{"id": "s02", "question": "what should I feed a dog after it stops throwing up", "doc_id": "vomiting-in-dogs"}
+{"id": "s03", "question": "dog retching with a hard swollen belly", "doc_id": "vomiting-in-dogs"}
+{"id": "s04", "question": "kitten has loose stool for two days", "doc_id": "diarrhea-in-cats"}
+{"id": "s05", "question": "can I give my cat human anti-diarrheal medicine", "doc_id": "diarrhea-in-cats"}
+{"id": "s06", "question": "black tarry stool in a cat", "doc_id": "diarrhea-in-cats"}
+{"id": "s07", "question": "male cat straining in litter box with no urine", "doc_id": "feline-urinary-blockage"}
+{"id": "s08", "question": "how fast is a urethral obstruction dangerous", "doc_id": "feline-urinary-blockage"}
+{"id": "s09", "question": "what to do while my dog is having a seizure", "doc_id": "canine-seizures"}
+{"id": "s10", "question": "cluster seizures more than one in 24 hours", "doc_id": "canine-seizures"}
+{"id": "s11", "question": "dog ate sugar-free gum with birch sweetener", "doc_id": "toxic-foods"}
+{"id": "s12", "question": "are lilies dangerous for cats", "doc_id": "toxic-foods"}
+{"id": "s13", "question": "should I make my dog vomit after eating raisins", "doc_id": "toxic-foods"}
+{"id": "s14", "question": "dog collapsed after heavy panting in the heat", "doc_id": "heatstroke"}
+{"id": "s15", "question": "can I put my overheated dog in an ice bath", "doc_id": "heatstroke"}
+{"id": "s16", "question": "when is the first puppy vaccine given", "doc_id": "puppy-vaccination"}
+{"id": "s17", "question": "how long until my puppy can meet other dogs after vaccines", "doc_id": "puppy-vaccination"}
+{"id": "s18", "question": "can I use dog flea treatment on my cat", "doc_id": "flea-and-tick-control"}
+{"id": "s19", "question": "how to remove a tick safely", "doc_id": "flea-and-tick-control"}
+{"id": "s20", "question": "can I brush my dog's teeth with human toothpaste", "doc_id": "dental-care"}
+{"id": "s21", "question": "how often does a pet need a professional dental cleaning", "doc_id": "dental-care"}
+{"id": "s22", "question": "at what age is a cat considered senior", "doc_id": "senior-pet-care"}

@@ -1,0 +1,16 @@
+{
+  "_comment": "Пороги-захисники від РЕГРЕСІЇ для моделі й промпту за замовчуванням (settings.llm_model + app.ai.intake.PROMPT_VERSION). Це не цілі якості, а «не гірше, ніж було». Піднімай пороги, коли якість зросла.",
+  "min": {
+    "valid_rate": 0.98,
+    "first_try_rate": 0.9,
+    "symptom_f1": 0.7,
+    "redflag_recall": 0.4,
+    "duration_acc": 0.8
+  },
+  "max": {
+    "hallucination_rate": 0.85,
+    "false_alarm_rate": 0.35,
+    "non_english_rate": 0.1,
+    "latency_p95_ms": 6000
+  }
+}

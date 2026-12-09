@@ -1,9 +1,3 @@
-"""Тестові дані для ручної перевірки API в Swagger.
-
-Запуск (спочатку `uv run alembic upgrade head`):
-    uv run python -m scripts.seed
-"""
-
 import asyncio
 
 from app.core.security import hash_password

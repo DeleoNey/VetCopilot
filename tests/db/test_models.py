@@ -1,4 +1,3 @@
-# ДЗ 3: тести SQLAlchemy-моделей (структура, обмеження, зв'язки)
 import pytest
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError, InvalidRequestError
@@ -9,8 +8,8 @@ from app.models import Owner, Pet, Symptom, Visit, visit_symptoms
 
 
 def test_all_tables_are_registered_in_metadata():
-    """Якщо забув імпортувати модель у app/models/__init__.py — Alembic її не побачить."""
     assert set(Base.metadata.tables) == {
+        "ai_jobs",
         "users",
         "owners",
         "pets",
@@ -52,7 +51,6 @@ async def test_pet_requires_existing_owner(session):
 
 
 async def test_cannot_delete_owner_who_has_pets(session, make_owner, make_pet):
-    """ondelete=RESTRICT: медичні дані не зникають каскадом."""
     owner = await make_owner()
     await make_pet(owner)
     with pytest.raises(IntegrityError):
@@ -66,7 +64,7 @@ async def test_visit_symptoms_many_to_many_roundtrip(
     vet = await make_vet()
     visit = await make_visit(pet, vet, symptoms=("cough", "fever"))
     await session.commit()
-    session.expunge_all()  # скинути identity map — читаємо «з нуля» з БД
+    session.expunge_all()
 
     loaded = (
         await session.execute(
@@ -75,7 +73,6 @@ async def test_visit_symptoms_many_to_many_roundtrip(
     ).scalar_one()
     assert sorted(s.name for s in loaded.symptoms) == ["cough", "fever"]
 
-    # зворотний бік зв'язку (back_populates)
     cough = (
         await session.execute(
             select(Symptom).where(Symptom.name == "cough").options(selectinload(Symptom.visits))
@@ -87,7 +84,6 @@ async def test_visit_symptoms_many_to_many_roundtrip(
 async def test_deleting_visit_removes_links_but_keeps_symptoms(
     session, make_owner, make_pet, make_vet, make_visit
 ):
-    """ondelete=CASCADE на visit_symptoms.visit_id; довідник symptoms не чіпаємо."""
     pet = await make_pet(await make_owner())
     visit = await make_visit(pet, await make_vet(), symptoms=("cough", "fever"))
     await session.commit()
@@ -103,7 +99,6 @@ async def test_deleting_visit_removes_links_but_keeps_symptoms(
 
 
 async def test_relationships_are_not_lazy_loaded(session, make_owner, make_pet):
-    """lazy='raise': замість прихованого запиту (і MissingGreenlet в async) — зрозуміла помилка."""
     pet = await make_pet(await make_owner())
     await session.commit()
     session.expunge_all()

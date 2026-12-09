@@ -1,4 +1,3 @@
-# ДЗ 1: тести схем Visit (VisitCreate, VisitUpdate, VisitOut)
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -9,16 +8,12 @@ from app.schemas.visit import VisitCreate, VisitOut, VisitUpdate
 
 
 def make_payload(**overrides):
-    """Валідні дані за замовчуванням; у кожному тесті ламаємо одне поле."""
     data = {
         "pet_id": 1,
         "symptoms": ["cough"],
         "visit_date": datetime.now(UTC) - timedelta(days=1),
     }
     return data | overrides
-
-
-# ---------- VisitCreate ----------
 
 
 def test_valid_visit_passes():
@@ -29,14 +24,12 @@ def test_valid_visit_passes():
 
 
 def test_future_date_is_rejected():
-    """BR-3: дата візиту не може бути в майбутньому."""
     future = datetime.now(UTC) + timedelta(days=1)
     with pytest.raises(ValidationError, match="future"):
         VisitCreate(**make_payload(visit_date=future))
 
 
 def test_naive_datetime_is_rejected():
-    """Дата без часового поясу відхиляється (AwareDatetime)."""
     with pytest.raises(ValidationError):
         VisitCreate(**make_payload(visit_date=datetime.now() - timedelta(days=1)))
 
@@ -50,19 +43,16 @@ def test_visit_date_is_required():
 
 @pytest.mark.parametrize("bad_symptoms", [[], ["   "], [""]])
 def test_empty_symptoms_are_rejected(bad_symptoms):
-    """BR-4: мінімум один непорожній симптом."""
     with pytest.raises(ValidationError):
         VisitCreate(**make_payload(symptoms=bad_symptoms))
 
 
 def test_symptoms_are_normalized():
-    """BR-4: strip + нижній регістр."""
     visit = VisitCreate(**make_payload(symptoms=["  Cough ", "FEVER"]))
     assert visit.symptoms == ["cough", "fever"]
 
 
 def test_duplicate_symptoms_are_removed_keeping_order():
-    """BR-4: дублі (з урахуванням нормалізації) прибираються, порядок зберігається."""
     visit = VisitCreate(**make_payload(symptoms=["Cough", "fever", " cough "]))
     assert visit.symptoms == ["cough", "fever"]
 
@@ -79,7 +69,6 @@ def test_pet_id_must_be_positive(bad_pet_id):
 
 
 def test_extra_field_is_forbidden():
-    """BR-6: клієнт не може передати vet_id (і будь-які інші зайві поля)."""
     with pytest.raises(ValidationError, match="extra_forbidden"):
         VisitCreate(**make_payload(vet_id=1))
 
@@ -87,9 +76,6 @@ def test_extra_field_is_forbidden():
 def test_notes_too_long_is_rejected():
     with pytest.raises(ValidationError):
         VisitCreate(**make_payload(notes="x" * 2001))
-
-
-# ---------- VisitUpdate ----------
 
 
 def test_update_with_single_field_passes():
@@ -100,20 +86,17 @@ def test_update_with_single_field_passes():
 
 
 def test_update_empty_body_is_rejected():
-    """BR-8: порожнє тіло PATCH заборонене."""
     with pytest.raises(ValidationError, match="no fields"):
         VisitUpdate()
 
 
 @pytest.mark.parametrize("field", ["visit_date", "symptoms"])
 def test_update_null_is_rejected_for_required_fields(field):
-    """BR-8: null для visit_date / symptoms заборонений."""
     with pytest.raises(ValidationError, match="cannot be null"):
         VisitUpdate(**{field: None})
 
 
 def test_update_null_notes_is_allowed_and_means_clear():
-    """BR-8: явний notes=None — це «очистити», і він потрапляє в exclude_unset."""
     update = VisitUpdate(notes=None)
     assert update.model_dump(exclude_unset=True) == {"notes": None}
 
@@ -135,12 +118,8 @@ def test_update_empty_symptoms_list_is_rejected():
 
 
 def test_update_cannot_change_pet_id():
-    """BR-7: pet_id у VisitUpdate немає."""
     with pytest.raises(ValidationError, match="extra_forbidden"):
         VisitUpdate(pet_id=2)
-
-
-# ---------- VisitOut ----------
 
 
 def test_out_can_be_built_from_plain_values():
@@ -158,7 +137,6 @@ def test_out_can_be_built_from_plain_values():
 
 
 def test_out_can_be_built_from_orm_like_object():
-    """from_attributes + AliasPath('vet', 'name') + symptoms -> список назв."""
     now = datetime.now(UTC)
     orm_visit = SimpleNamespace(
         id=1,

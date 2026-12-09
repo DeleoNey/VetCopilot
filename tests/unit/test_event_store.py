@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 import uuid
 
@@ -21,10 +22,35 @@ def dynamo_client():
         yield client
 
 
-@pytest.fixture(params=["memory", "dynamo"])
+DYNAMO_LOCAL = os.environ.get("TEST_DYNAMODB_ENDPOINT")
+
+
+@pytest.fixture
+def dynamo_local_client():
+    if not DYNAMO_LOCAL:
+        pytest.skip("TEST_DYNAMODB_ENDPOINT is not set")
+    client = boto3.client(
+        "dynamodb",
+        region_name="eu-central-1",
+        endpoint_url=DYNAMO_LOCAL,
+        aws_access_key_id="local",
+        aws_secret_access_key="local",
+    )
+    suffix = uuid.uuid4().hex[:8]
+    events, deliveries = f"events_{suffix}", f"deliveries_{suffix}"
+    ensure_tables(client, events, deliveries)
+    yield client, events
+    client.delete_table(TableName=events)
+    client.delete_table(TableName=deliveries)
+
+
+@pytest.fixture(params=["memory", "dynamo", "dynamo-local"])
 def store(request):
     if request.param == "memory":
         return InMemoryEventStore()
+    if request.param == "dynamo-local":
+        client, table = request.getfixturevalue("dynamo_local_client")
+        return DynamoEventStore(client, table)
     return DynamoEventStore(request.getfixturevalue("dynamo_client"), EVENTS)
 
 

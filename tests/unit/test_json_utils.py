@@ -1,4 +1,3 @@
-# Фаза 1: дістаємо JSON із «брудної» відповіді малих моделей
 import pytest
 
 from app.ai.json_utils import extract_json

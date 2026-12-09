@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from app.api.v1.router import api_router
 from app.core.config import settings
@@ -14,7 +14,8 @@ setup_logging(settings.log_level)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with AsyncSqliteSaver.from_conn_string(settings.checkpoint_db) as checkpointer:
+    async with AsyncPostgresSaver.from_conn_string(settings.checkpoint_url) as checkpointer:
+        await checkpointer.setup()
         app.state.checkpointer = checkpointer
         yield
 

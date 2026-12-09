@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build and start the stack
-        run: docker compose up -d --build db mongo rabbitmq dynamodb api
+        run: docker compose up -d --build db mongo rabbitmq redis dynamodb api worker
       - name: Wait for the API and check key routes
         run: |
           for i in $(seq 1 60); do

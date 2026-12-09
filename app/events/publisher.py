@@ -23,16 +23,6 @@ class EventPublisher(Protocol):
     async def publish(self, event_type: str, detail: dict[str, Any]) -> None: ...
 
 
-class InMemoryEventPublisher:
-    def __init__(self) -> None:
-        self.events: list[PublishedEvent] = []
-
-    async def publish(self, event_type: str, detail: dict[str, Any]) -> None:
-        self.events.append(
-            PublishedEvent(event_type, {**detail, "request_id": request_id_var.get()})
-        )
-
-
 class NoOpEventPublisher:
     async def publish(self, event_type: str, detail: dict[str, Any]) -> None:
         return None

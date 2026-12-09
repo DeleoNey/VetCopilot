@@ -1,4 +1,3 @@
-# Фаза 0: гігієна проєкту (.env.example, CI)
 from pathlib import Path
 
 import yaml
@@ -26,7 +25,9 @@ def test_env_example_documents_every_setting():
 def test_env_example_contains_placeholders_instead_of_real_secrets():
     for key, value in env_example().items():
         if "KEY" in key or "SECRET" in key or "PASSWORD" in key:
-            assert value.startswith("change-me"), f"{key} має бути заглушкою, а не справжнім секретом"
+            assert value.startswith("change-me"), (
+                f"{key} має бути заглушкою, а не справжнім секретом"
+            )
 
 
 def load_ci() -> dict:
@@ -44,7 +45,7 @@ def test_ci_runs_lint_tests_and_docker_build():
 
 def test_ci_runs_on_pull_requests_and_pushes():
     ci = load_ci()
-    triggers = ci.get("on") or ci.get(True)  # YAML 1.1 читає ключ `on` як True
+    triggers = ci.get("on") or ci.get(True)
     assert "pull_request" in triggers
     assert "push" in triggers
 

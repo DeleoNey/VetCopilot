@@ -1,4 +1,3 @@
-# Фаза 3: репозиторій AI-завдань (атомарний claim, ідемпотентний finish)
 import uuid
 
 import pytest
@@ -51,7 +50,6 @@ async def test_finish_succeeded_stores_result(session, job):
 
 
 async def test_finished_job_cannot_be_claimed_or_finished_again(session, job):
-    """Повторна доставка повідомлення після успіху не повинна виконати роботу вдруге."""
     repo = AIJobRepository(session)
     await repo.claim(job.id)
     await repo.finish(job.id, status=JobStatus.SUCCEEDED, result={"a": 1})

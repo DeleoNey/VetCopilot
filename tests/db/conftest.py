@@ -1,4 +1,3 @@
-# Фікстури для тестів БД (ДЗ 3): in-memory SQLite + «фабрики» тестових даних.
 from datetime import UTC, datetime, timedelta
 
 import pytest

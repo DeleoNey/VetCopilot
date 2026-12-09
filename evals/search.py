@@ -11,7 +11,7 @@ from app.rag.embeddings import Embedder, HashingEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.llama_rag import HashingLlamaEmbedding, LlamaRetriever, ollama_embedding
 from app.rag.retriever import Mode, Retriever, Searcher
-from app.rag.store import InMemoryChunkStore
+from evals.fakes import InMemoryChunkStore
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / "evals" / "datasets" / "search.jsonl"

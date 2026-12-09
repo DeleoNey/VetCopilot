@@ -38,12 +38,12 @@ def test_actions_are_pinned_to_a_version_not_a_branch():
 def test_ci_starts_all_services_and_runs_integration_tests_with_coverage_gate():
     ci = load("ci.yml")
     services = ci["jobs"]["test"]["services"]
-    assert {"postgres", "rabbitmq", "dynamodb"} <= set(services)
+    assert {"postgres", "rabbitmq", "redis", "dynamodb"} <= set(services)
     commands = "\n".join(step.get("run", "") for step in all_steps(ci))
     assert "mongo:7" in commands and "--replSet" in commands
     assert "--cov-fail-under=" in commands
     env = ci["jobs"]["test"]["env"]
-    assert {"TEST_POSTGRES_URL", "CELERY_BROKER_URL", "TEST_DYNAMODB_ENDPOINT"} <= set(env)
+    assert {"TEST_POSTGRES_URL", "TEST_REDIS_URL", "CELERY_BROKER_URL"} <= set(env)
 
 
 def test_ci_uses_uv_cache_and_cancels_superseded_runs():

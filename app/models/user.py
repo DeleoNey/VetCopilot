@@ -7,8 +7,6 @@ from app.db.base import Base
 
 
 class User(Base):
-    """Ветеринар (той, хто логіниться в систему)."""
-
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)

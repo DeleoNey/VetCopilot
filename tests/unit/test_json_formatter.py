@@ -1,4 +1,3 @@
-# ДЗ 5: JSON-формат логів
 import json
 import logging
 import sys

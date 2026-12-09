@@ -21,8 +21,9 @@ from app.rag.chunking import load_corpus
 from app.rag.embeddings import EmbeddingError, HashingEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.retriever import Retriever
-from app.rag.store import InMemoryChunkStore
 from app.services.search_service import SearchService
+from evals.fakes import InMemoryChunkStore
+from tests.fakes import InMemoryEventPublisher
 
 URL = "/api/v1/ai/triage"
 CORPUS = Path(__file__).resolve().parents[2] / "corpus"
@@ -311,7 +312,6 @@ async def test_notification_failure_does_not_break_the_response(client, install)
 @pytest.fixture
 def published():
     from app.api.dependencies import get_event_publisher
-    from app.events.publisher import InMemoryEventPublisher
 
     publisher = InMemoryEventPublisher()
     app.dependency_overrides[get_event_publisher] = lambda: publisher

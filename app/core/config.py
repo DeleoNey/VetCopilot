@@ -18,7 +18,8 @@ class Settings(BaseSettings):
     mongo_url: str = "mongodb://localhost:27017/?directConnection=true"
     mongo_db: str = "vetcopilot"
     embedding_model: str = "nomic-embed-text"
-    checkpoint_db: str = "checkpoints.db"
+    checkpoint_url: str = "postgresql://vet:vet@localhost:5432/vet"
+    redis_url: str = "redis://localhost:6379/0"
     webhook_secret: str = ""
     dynamodb_endpoint: str | None = None
     aws_region: str = "eu-central-1"

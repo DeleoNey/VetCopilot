@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.webhook_signature import compute_signature
 from app.main import app
 from app.models import AIJob
-from app.webhooks.store import InMemoryEventStore
+from tests.fakes import InMemoryEventStore
 
 URL = "/api/v1/webhooks/messages"
 SECRET = "unit-test-webhook-secret"

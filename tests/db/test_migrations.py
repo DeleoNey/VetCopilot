@@ -1,4 +1,3 @@
-# ДЗ 3: Alembic-міграції (синхронні тести: env.py сам запускає event loop)
 import sqlite3
 from pathlib import Path
 
@@ -13,7 +12,6 @@ TABLES = {"ai_jobs", "users", "owners", "pets", "symptoms", "visits", "visit_sym
 
 @pytest.fixture
 def migration_env(tmp_path, monkeypatch):
-    """Окрема тимчасова SQLite-БД: env.py бере URL зі змінної DATABASE_URL."""
     db_file = tmp_path / "migrations.db"
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{db_file}")
     monkeypatch.chdir(ROOT)
@@ -33,7 +31,6 @@ def test_upgrade_head_creates_all_tables(migration_env):
 
 
 def test_migrations_match_models(migration_env):
-    """Якщо змінив модель, а нову міграцію не створив — тест впаде (CommandError)."""
     cfg, _ = migration_env
     command.upgrade(cfg, "head")
     command.check(cfg)
@@ -47,7 +44,6 @@ def test_downgrade_base_drops_all_tables(migration_env):
 
 
 def test_users_table_has_hashed_password_column(migration_env):
-    """ДЗ 5: друга міграція додає колонку hashed_password."""
     cfg, db_file = migration_env
     command.upgrade(cfg, "head")
     with sqlite3.connect(db_file) as conn:
@@ -56,7 +52,6 @@ def test_users_table_has_hashed_password_column(migration_env):
 
 
 def test_running_migrations_does_not_disable_application_loggers(migration_env):
-    """env.py викликає logging.config.fileConfig: без disable_existing_loggers=False він глушить логери застосунку."""
     import logging
 
     logger = logging.getLogger("app.access")

@@ -1,9 +1,11 @@
 import json
+import os
+import uuid
 from pathlib import Path
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.types import Command
 
 from app.agents.triage.deps import PetInfo, TriageDeps
@@ -16,8 +18,9 @@ from app.rag.chunking import load_corpus
 from app.rag.embeddings import HashingEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.retriever import Retriever
-from app.rag.store import InMemoryChunkStore
+from evals.fakes import InMemoryChunkStore
 
+POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 CORPUS = Path(__file__).resolve().parents[2] / "corpus"
 
 
@@ -249,18 +252,21 @@ async def test_graph_stops_after_step_limit(make_graph):
         await graph.ainvoke({"text": "x", "pet_id": 1}, {**config(), "recursion_limit": 2})
 
 
-async def test_interrupted_run_survives_restart_with_sqlite_checkpoint(make_graph, tmp_path):
-    db = str(tmp_path / "checkpoints.db")
-    async with AsyncSqliteSaver.from_conn_string(db) as saver:
+@pytest.mark.skipif(not POSTGRES_URL, reason="TEST_POSTGRES_URL is not set")
+async def test_interrupted_run_survives_restart_with_postgres_checkpoint(make_graph):
+    dsn = POSTGRES_URL.replace("+asyncpg", "")
+    thread = f"case-{uuid.uuid4()}"
+    async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
+        await saver.setup()
         graph, _, _ = make_graph(
             [draft(red_flags=["seizure"])], [assessment(level="urgent")], checkpointer=saver
         )
-        first = await graph.ainvoke({"text": "Rex seized", "pet_id": 1}, config("case-7"))
+        first = await graph.ainvoke({"text": "Rex seized", "pet_id": 1}, config(thread))
         assert "__interrupt__" in first
 
-    async with AsyncSqliteSaver.from_conn_string(db) as saver:
+    async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
         graph, intake_llm, assess_llm = make_graph([], [], checkpointer=saver)
-        out = await graph.ainvoke(Command(resume={"note": "ok"}), config("case-7"))
+        out = await graph.ainvoke(Command(resume={"note": "ok"}), config(thread))
 
     assert out["result"]["level"] == "urgent"
     assert out["result"]["reviewed"] is True

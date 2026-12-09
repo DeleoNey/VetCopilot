@@ -1,9 +1,3 @@
-"""Оцінювання результатів витягування. Чисті функції без мережі: їх легко тестувати.
-
-Очікуваний результат у наборі описує симптоми й тривожні ознаки як «групи»: одну й ту саму
-ознаку модель може назвати по-різному ("cough" / "coughing"), тому група містить допустимі назви.
-"""
-
 import re
 import statistics
 from collections.abc import Sequence
@@ -30,13 +24,11 @@ def species_ok(expected: str | list[str] | None, predicted: str | None) -> bool:
 
 
 def term_matches(term: str, alternatives: Sequence[str]) -> bool:
-    """Термін збігається з групою, якщо дорівнює одній із назв або містить її ("dry cough" ⊃ "cough")."""
     t = norm(term) or ""
     return any(t == a or a in t for a in (norm(x) for x in alternatives))
 
 
 def match_groups(predicted: Sequence[str], groups: Sequence[Sequence[str]]) -> tuple[int, int]:
-    """(скільки груп знайдено, скільки передбачених термінів потрапило хоча б в одну групу)."""
     groups_found = sum(any(term_matches(p, g) for p in predicted) for g in groups)
     terms_matching = sum(any(term_matches(p, g) for g in groups) for p in predicted)
     return groups_found, terms_matching
@@ -65,7 +57,6 @@ def score_case(
     completion_tokens: int | None = None,
     error: str | None = None,
 ) -> dict[str, Any]:
-    """Метрики одного прикладу. `draft=None` означає, що сервіс не повернув валідного результату."""
     exp = case["expected"]
     exp_symptoms, exp_flags = exp["symptoms"], exp["red_flags"]
     base = {
@@ -122,7 +113,6 @@ def _percentile(values: Sequence[float], q: float) -> float | None:
 
 
 def aggregate(results: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """Зводить метрики кількох прикладів. Метрика без жодного відповідного прикладу = None."""
     ok = [r for r in results if r["ok"]]
     with_symptoms = [r for r in results if r["has_expected_symptoms"]]
     without_symptoms = [r for r in results if not r["has_expected_symptoms"]]
@@ -154,7 +144,6 @@ def aggregate_by_tag(results: Sequence[dict[str, Any]]) -> dict[str, dict[str, A
 
 
 def worst_cases(results: Sequence[dict[str, Any]], limit: int = 10) -> list[dict[str, Any]]:
-    """Найгірші приклади для ручного розбору: спершу збої, потім пропущені red flags, потім F1."""
 
     def badness(r: dict[str, Any]) -> tuple[int, float, float]:
         return (

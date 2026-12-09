@@ -35,6 +35,12 @@ jobs:
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s
           --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
       dynamodb:
         image: amazon/dynamodb-local:latest
         ports: ["8000:8000"]
@@ -42,6 +48,7 @@ jobs:
       TEST_POSTGRES_URL: postgresql+asyncpg://vet:vet@localhost:5432/vet
       CELERY_BROKER_URL: amqp://vet:vet@localhost:5672//
       TEST_DYNAMODB_ENDPOINT: http://localhost:8000
+      TEST_REDIS_URL: redis://localhost:6379/0
       MONGO_URL: mongodb://localhost:27017/?directConnection=true
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: local
@@ -64,7 +71,7 @@ jobs:
       - name: No integration test may be silently skipped in CI
         shell: bash
         run: |
-          uv run pytest -q -rs tests/integration tests/unit/test_chunk_store_contract.py \
+          uv run pytest -q -rs tests/integration tests/agents/test_triage_graph.py tests/unit/test_chunk_store_contract.py \
             tests/unit/test_event_store.py | tee skipped.txt
           ! grep -q "SKIPPED" skipped.txt
       - uses: actions/upload-artifact@v4

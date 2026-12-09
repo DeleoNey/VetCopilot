@@ -36,7 +36,7 @@ async def intake(
     limiter: UsageLimiterDep,
 ):
     response = await service.extract(data.text)
-    limiter.record_tokens(
+    await limiter.record_tokens(
         vet.id, (response.meta.prompt_tokens or 0) + (response.meta.completion_tokens or 0)
     )
     return response

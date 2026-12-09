@@ -6,7 +6,7 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev          # шар залежностей кешується
+RUN uv sync --frozen --no-dev
 
 COPY alembic.ini ./
 COPY alembic ./alembic
@@ -15,7 +15,7 @@ COPY scripts ./scripts
 COPY corpus ./corpus
 COPY crm_mock ./crm_mock
 
-RUN useradd --system --no-create-home appuser && mkdir /data && chown appuser /data
+RUN useradd --system --no-create-home appuser
 USER appuser
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && fastapi run app/main.py --host 0.0.0.0 --port 8000"]

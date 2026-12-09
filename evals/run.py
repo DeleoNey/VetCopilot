@@ -1,11 +1,3 @@
-"""Запуск evals для витягування даних.
-
-Приклади:
-    uv run python -m evals.run --model gemma3:4b --prompt intake_v1
-    uv run python -m evals.run --model qwen2.5:3b --model gemma3:4b --prompt intake_v1 --prompt intake_v2
-    uv run python -m evals.run --model gemma3:4b --limit 10          # швидка перевірка
-"""
-
 import argparse
 import asyncio
 import json
@@ -25,7 +17,6 @@ ROOT = Path(__file__).resolve().parent
 DATASET = ROOT / "datasets" / "intake.jsonl"
 RESULTS_DIR = ROOT / "results"
 
-# Метрики для зведеної таблиці: (ключ, заголовок, «більше = краще»)
 SUMMARY_COLUMNS = [
     ("valid_rate", "valid", True),
     ("first_try_rate", "1st try", True),

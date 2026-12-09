@@ -17,7 +17,8 @@ from app.rag.chunking import Document, chunk_document, load_corpus
 from app.rag.embeddings import Embedder, HashingEmbedder, OpenAICompatibleEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.retriever import Retriever
-from app.rag.store import InMemoryChunkStore, StoredChunk
+from app.rag.store import StoredChunk
+from evals.fakes import InMemoryChunkStore
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASETS = [

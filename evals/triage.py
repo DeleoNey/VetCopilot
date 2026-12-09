@@ -16,7 +16,7 @@ from app.rag.chunking import load_corpus
 from app.rag.embeddings import Embedder, HashingEmbedder, OpenAICompatibleEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.retriever import Retriever
-from app.rag.store import InMemoryChunkStore
+from evals.fakes import InMemoryChunkStore
 from evals.triage_scoring import LEVELS, TriageMetrics, TriageOutcome, aggregate, missed_urgent
 
 ROOT = Path(__file__).resolve().parents[1]

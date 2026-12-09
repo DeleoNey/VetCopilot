@@ -5,13 +5,14 @@ from app.ai.llm.fake import FakeLLM
 from app.api.dependencies import get_intake_service, get_job_queue, get_usage_limiter
 from app.core.usage_limits import UsageLimiter
 from app.main import app
+from tests.fakes import fake_redis
 
 GOOD = '{"symptoms": ["cough"], "duration_days": 3}'
 
 
 @pytest.fixture
 def limiter():
-    instance = UsageLimiter(rate_per_minute=2, daily_token_quota=10_000_000)
+    instance = UsageLimiter(fake_redis(), rate_per_minute=2, daily_token_quota=10_000_000)
     app.dependency_overrides[get_usage_limiter] = lambda: instance
     return instance
 
@@ -52,7 +53,7 @@ async def test_reading_a_job_is_not_rate_limited(client, limiter):
 
 
 async def test_token_quota_blocks_further_ai_calls(client, intake_llm):
-    instance = UsageLimiter(rate_per_minute=100, daily_token_quota=1)
+    instance = UsageLimiter(fake_redis(), rate_per_minute=100, daily_token_quota=1)
     app.dependency_overrides[get_usage_limiter] = lambda: instance
 
     first = await client.post("/api/v1/ai/intake", json={"text": "cough"})
@@ -61,7 +62,7 @@ async def test_token_quota_blocks_further_ai_calls(client, intake_llm):
     assert first.status_code == 200
     assert second.status_code == 429
     assert "quota" in second.json()["detail"].lower()
-    assert instance.tokens_used_today(1) > 1
+    assert await instance.tokens_used_today(1) > 1
 
 
 async def test_unauthenticated_requests_do_not_consume_the_limit(anon_client, limiter):
@@ -69,4 +70,4 @@ async def test_unauthenticated_requests_do_not_consume_the_limit(anon_client, li
         assert (
             await anon_client.post("/api/v1/ai/intake", json={"text": "cough"})
         ).status_code == 401
-    assert limiter._calls == {}
+    assert await limiter.redis.keys() == []

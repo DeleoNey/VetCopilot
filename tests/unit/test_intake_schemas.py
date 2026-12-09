@@ -1,4 +1,3 @@
-# Фаза 1: схеми витягування (вхід, чернетка візиту, відповідь)
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -6,8 +5,6 @@ from pydantic import ValidationError
 
 from app.schemas.ai import IntakeRequest, VisitDraft
 from app.schemas.visit import VisitCreate
-
-# ---------- VisitDraft ----------
 
 
 def test_draft_defaults_when_nothing_is_known():
@@ -30,7 +27,6 @@ def test_red_flags_are_normalized_too():
 
 
 def test_extra_fields_from_the_model_are_rejected():
-    """Модель не може підсунути поля, яких ми не просили (наприклад, «diagnosis»)."""
     with pytest.raises(ValidationError, match="extra_forbidden"):
         VisitDraft(symptoms=["cough"], diagnosis="kennel cough")
 
@@ -59,13 +55,17 @@ def test_too_many_symptoms_are_rejected():
 def test_json_schema_lists_all_fields_for_the_model():
     schema = VisitDraft.model_json_schema()
     assert set(schema["properties"]) == {
-        "pet_name", "species", "symptoms", "duration_days", "severity_hint", "red_flags",
+        "pet_name",
+        "species",
+        "symptoms",
+        "duration_days",
+        "severity_hint",
+        "red_flags",
     }
     assert schema.get("additionalProperties") is False
 
 
 def test_draft_symptoms_can_feed_visit_create():
-    """Чернетка сумісна з уже наявною схемою візиту (ДЗ 1)."""
     draft = VisitDraft(symptoms=["Cough", "fever"])
     visit = VisitCreate(
         pet_id=1,
@@ -73,9 +73,6 @@ def test_draft_symptoms_can_feed_visit_create():
         visit_date=datetime.now(UTC) - timedelta(hours=1),
     )
     assert visit.symptoms == ["cough", "fever"]
-
-
-# ---------- IntakeRequest ----------
 
 
 def test_request_text_is_stripped():

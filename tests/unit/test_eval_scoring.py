@@ -45,9 +45,6 @@ def make_draft(symptoms=("cough",), red_flags=(), name="Rex", species="dog", dur
     }
 
 
-# ---------- прості порівняння ----------
-
-
 def test_name_comparison_ignores_case_and_spaces():
     assert name_ok("Рекс", " рекс ")
     assert name_ok(None, None)
@@ -70,8 +67,8 @@ def test_species_accepts_aliases_and_lists():
     [
         ("cough", True),
         ("Coughing", True),
-        ("dry cough", True),  # містить назву з групи
-        ("cou", False),  # частина слова не рахується
+        ("dry cough", True),
+        ("cou", False),
         ("sneezing", False),
     ],
 )
@@ -83,10 +80,7 @@ def test_match_groups_counts_groups_and_terms():
     groups = [COUGH, APPETITE]
     assert match_groups(["cough", "not eating", "fever"], groups) == (2, 2)
     assert match_groups(["fever"], groups) == (0, 0)
-    assert match_groups(["cough", "dry cough"], groups) == (1, 2)  # два терміни в одній групі
-
-
-# ---------- precision / recall / F1 ----------
+    assert match_groups(["cough", "dry cough"], groups) == (1, 2)
 
 
 def test_perfect_prediction():
@@ -117,9 +111,6 @@ def test_something_predicted_but_nothing_expected_has_zero_precision():
     assert (p, r, f1) == (0.0, 1.0, 0.0)
 
 
-# ---------- score_case ----------
-
-
 def test_perfect_case():
     result = score_case(make_case(), make_draft(), attempts=1, latency_ms=100.0)
     assert result["ok"] and result["first_try"]
@@ -127,7 +118,7 @@ def test_perfect_case():
     assert result["symptom_f1"] == 1.0
     assert result["hallucinated"] is False
     assert result["non_english"] is False
-    assert result["redflag_recall"] is None  # у цьому прикладі тривожних ознак не очікували
+    assert result["redflag_recall"] is None
 
 
 def test_second_attempt_is_not_first_try():
@@ -142,7 +133,7 @@ def test_failed_extraction_counts_as_wrong_everywhere():
     assert result["ok"] is False
     assert result["first_try"] is False
     assert result["symptom_f1"] == 0.0
-    assert result["redflag_recall"] == 0.0  # пропущена тривожна ознака найгірше
+    assert result["redflag_recall"] == 0.0
     assert result["error"] == "IntakeExtractionError"
 
 
@@ -191,9 +182,6 @@ def test_wrong_duration_and_name_are_reported():
     assert result["duration_ok"] is False
 
 
-# ---------- aggregate ----------
-
-
 def results_of(*pairs):
     return [score_case(case, draft, attempts=1, latency_ms=ms) for case, draft, ms in pairs]
 
@@ -205,7 +193,7 @@ def test_aggregate_averages_and_percentiles():
 
     assert agg["n_cases"] == 2
     assert agg["valid_rate"] == 1.0
-    assert agg["symptom_f1"] == 0.5  # (1.0 + 0.0) / 2
+    assert agg["symptom_f1"] == 0.5
     assert agg["latency_p50_ms"] == 200.0
     assert agg["latency_p95_ms"] == 300.0
 
@@ -223,9 +211,9 @@ def test_aggregate_uses_the_right_denominator_for_each_metric():
     )
     agg = aggregate(results_of(with_flags, no_symptoms))
 
-    assert agg["redflag_recall"] == 1.0  # лише приклади, де очікувались red flags
-    assert agg["hallucination_rate"] == 1.0  # лише приклади без симптомів
-    assert agg["symptom_f1"] == 1.0  # лише приклади з очікуваними симптомами
+    assert agg["redflag_recall"] == 1.0
+    assert agg["hallucination_rate"] == 1.0
+    assert agg["symptom_f1"] == 1.0
 
 
 def test_metric_without_matching_cases_is_none():

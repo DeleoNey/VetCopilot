@@ -10,12 +10,12 @@ from app.events.publisher import (
     TRIAGE_COMPLETED,
     VISIT_CREATED,
     EventBridgePublisher,
-    InMemoryEventPublisher,
     NoOpEventPublisher,
     publish_safely,
     triage_completed_detail,
     visit_created_detail,
 )
+from tests.fakes import InMemoryEventPublisher
 
 RESULT = {
     "level": "urgent",

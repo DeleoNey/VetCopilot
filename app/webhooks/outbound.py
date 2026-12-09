@@ -22,21 +22,6 @@ class DeliveryLog(Protocol):
     async def recent_failed(self, limit: int = 20) -> list[DeliveryAttempt]: ...
 
 
-class InMemoryDeliveryLog:
-    def __init__(self) -> None:
-        self.items: list[DeliveryAttempt] = []
-
-    async def record(self, attempt: DeliveryAttempt) -> None:
-        self.items.append(attempt)
-
-    async def for_triage(self, triage_id: str) -> list[DeliveryAttempt]:
-        return sorted((a for a in self.items if a.triage_id == triage_id), key=lambda a: a.attempt)
-
-    async def recent_failed(self, limit: int = 20) -> list[DeliveryAttempt]:
-        failed = [a for a in self.items if a.status == "failed"]
-        return sorted(failed, key=lambda a: a.attempted_at, reverse=True)[:limit]
-
-
 def build_event(triage_id: uuid.UUID, result: dict[str, Any]) -> dict[str, Any]:
     return {
         "event_id": f"{EVENT_TYPE}:{triage_id}",

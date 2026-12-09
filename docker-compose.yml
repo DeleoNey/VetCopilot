@@ -5,7 +5,8 @@ x-app-env: &app-env
   CELERY_BROKER_URL: amqp://vet:vet@rabbitmq:5672//
   LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
   LLM_MODEL: ${LLM_MODEL:-gemma3:4b}
-  CHECKPOINT_DB: /data/checkpoints.db
+  CHECKPOINT_URL: postgresql://vet:vet@db:5432/vet
+  REDIS_URL: redis://redis:6379/0
   WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
   DYNAMODB_ENDPOINT: http://dynamodb:8000
   AWS_ACCESS_KEY_ID: local
@@ -19,6 +20,7 @@ services:
   db:
     image: postgres:17-alpine
     environment: {POSTGRES_USER: vet, POSTGRES_PASSWORD: vet, POSTGRES_DB: vet}
+    ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vet -d vet"]
@@ -35,10 +37,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
   dynamodb:
     image: amazon/dynamodb-local:latest
-    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+    user: root
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/data"]
     ports: ["8001:8000"]
+    volumes: [dynamodata:/data]
   dynamodb-init:
     build: .
     command: ["python", "-m", "app.webhooks.cli"]
@@ -69,8 +83,9 @@ services:
       db: {condition: service_healthy}
       mongo: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      dynamodb-init: {condition: service_completed_successfully}
     ports: ["8000:8000"]
-    volumes: [checkpoints:/data]
     extra_hosts: ["host.docker.internal:host-gateway"]
   worker:
     build: .
@@ -85,4 +100,5 @@ volumes:
   pgdata:
   rabbitmqdata:
   mongodata:
-  checkpoints:
+  redisdata:
+  dynamodata:

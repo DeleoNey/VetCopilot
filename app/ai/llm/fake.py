@@ -14,8 +14,6 @@ class LLMCall:
 
 
 class FakeLLM:
-    """Тестова «модель»: віддає заздалегідь підготовлені відповіді по черзі й запам'ятовує виклики."""
-
     def __init__(self, responses: Sequence[str | Exception], model: str = "fake-model") -> None:
         self._responses = list(responses)
         self.model = model

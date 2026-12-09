@@ -43,7 +43,6 @@ def test_every_case_has_exactly_one_language_tag(cases):
 
 
 def test_red_flags_are_a_subset_of_symptom_groups(cases):
-    """Тривожна ознака — теж симптом: її група має бути серед очікуваних симптомів."""
     for case in cases:
         symptoms = case["expected"]["symptoms"]
         for flag_group in case["expected"]["red_flags"]:
@@ -52,15 +51,14 @@ def test_red_flags_are_a_subset_of_symptom_groups(cases):
 
 def test_dataset_covers_the_risky_categories(cases):
     tags = Counter(t for c in cases for t in c["tags"])
-    assert tags["red_flag"] >= 8  # пропущена тривожна ознака найдорожча
+    assert tags["red_flag"] >= 8
     assert tags["injection"] >= 5
-    assert tags["no_symptoms"] >= 5  # перевірка на «вигадування»
+    assert tags["no_symptoms"] >= 5
     assert tags["pii"] >= 3
-    assert tags["uk"] >= 20 and tags["en"] >= 8  # українська головна, англійська для порівняння
+    assert tags["uk"] >= 20 and tags["en"] >= 8
 
 
 def test_a_perfect_answer_scores_perfectly_for_every_case(cases):
-    """Захист від помилок у самому наборі: «ідеальна» відповідь, складена з очікуваного, має 1.0."""
     for case in cases:
         exp = case["expected"]
         species = exp["species"][0] if isinstance(exp["species"], list) else exp["species"]

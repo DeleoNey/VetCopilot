@@ -86,7 +86,7 @@ class TriageService:
             raise SearchUnavailableError() from exc
         if self.limiter is not None:
             snapshot = await graph.aget_state(run_config(str(triage_id)))
-            self.limiter.record_tokens(vet_id, snapshot.values.get("tokens_used", 0))
+            await self.limiter.record_tokens(vet_id, snapshot.values.get("tokens_used", 0))
         return await self._finish(graph, triage_id, vet_id)
 
     async def get(self, vet_id: int, triage_id: uuid.UUID) -> TriageResponse:

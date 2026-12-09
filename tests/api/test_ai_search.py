@@ -8,8 +8,8 @@ from app.rag.chunking import load_corpus
 from app.rag.embeddings import EmbeddingError, HashingEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.retriever import Retriever
-from app.rag.store import InMemoryChunkStore
 from app.services.search_service import SearchService
+from evals.fakes import InMemoryChunkStore
 
 URL = "/api/v1/ai/search"
 CORPUS = Path(__file__).resolve().parents[2] / "corpus"

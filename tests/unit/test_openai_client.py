@@ -1,4 +1,3 @@
-# Фаза 0–1: адаптер OpenAICompatibleClient перевіряємо БЕЗ мережі (httpx.MockTransport)
 import json
 
 import httpx
@@ -142,8 +141,15 @@ async def test_connection_error_becomes_llm_error():
     "response",
     [
         completion(choices=[]),
-        completion(choices=[{"index": 0, "message": {"role": "assistant", "content": None},
-                             "finish_reason": "stop"}]),
+        completion(
+            choices=[
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": None},
+                    "finish_reason": "stop",
+                }
+            ]
+        ),
     ],
     ids=["no-choices", "null-content"],
 )

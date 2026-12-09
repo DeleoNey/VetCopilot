@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, Query, Request
 from fastapi.security import OAuth2PasswordBearer
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.intake import IntakeService
@@ -177,7 +178,6 @@ def get_checkpointer(request: Request) -> BaseCheckpointSaver:
     return request.app.state.checkpointer
 
 
-
 @lru_cache
 def get_event_store() -> EventStore:
     client = make_client(settings.aws_region, settings.dynamodb_endpoint)
@@ -197,14 +197,15 @@ WebhookServiceDep = Annotated[WebhookService, Depends(get_webhook_service)]
 
 @lru_cache
 def get_usage_limiter() -> UsageLimiter:
-    return UsageLimiter(settings.ai_rate_limit_per_minute, settings.ai_daily_token_quota)
+    redis = Redis.from_url(settings.redis_url)
+    return UsageLimiter(redis, settings.ai_rate_limit_per_minute, settings.ai_daily_token_quota)
 
 
-def enforce_ai_limits(
+async def enforce_ai_limits(
     vet: CurrentVet, limiter: Annotated[UsageLimiter, Depends(get_usage_limiter)]
 ) -> None:
-    limiter.check_rate(vet.id)
-    limiter.check_quota(vet.id)
+    await limiter.check_rate(vet.id)
+    await limiter.check_quota(vet.id)
 
 
 AIGuard = Annotated[None, Depends(enforce_ai_limits)]

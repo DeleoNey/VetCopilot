@@ -7,8 +7,9 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from app.webhooks.store import DynamoEventStore, InMemoryEventStore
+from app.webhooks.store import DynamoEventStore
 from app.webhooks.tables import ensure_tables
+from tests.fakes import InMemoryEventStore
 
 EVENTS = "events"
 DELIVERIES = "deliveries"

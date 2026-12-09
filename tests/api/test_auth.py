@@ -1,4 +1,3 @@
-# ДЗ 5: реєстрація, логін (JWT) і захист POST /visits
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -22,7 +21,6 @@ def user_payload(**overrides):
 
 
 async def login(client, email: str, password: str):
-    # OAuth2-форма: поля називаються username/password, у нас username = email
     return await client.post(TOKEN, data={"username": email, "password": password})
 
 
@@ -32,9 +30,6 @@ def visit_payload(pet_id: int):
         "symptoms": ["cough"],
         "visit_date": (datetime.now(UTC) - timedelta(days=1)).isoformat(),
     }
-
-
-# ---------- POST /auth/register ----------
 
 
 async def test_register_returns_201_without_secrets(anon_client):
@@ -78,9 +73,6 @@ async def test_register_rejects_invalid_data(anon_client):
     assert (await anon_client.post(REGISTER, json=user_payload(is_active=False))).status_code == 422
 
 
-# ---------- POST /auth/token ----------
-
-
 async def test_login_returns_bearer_token_with_user_id_and_expiry(anon_client, vet):
     response = await login(anon_client, "vet@example.com", "secret123")
 
@@ -92,7 +84,7 @@ async def test_login_returns_bearer_token_with_user_id_and_expiry(anon_client, v
     )
     assert payload["sub"] == str(vet.id)
     lifetime = datetime.fromtimestamp(payload["exp"], UTC) - datetime.now(UTC)
-    assert timedelta(minutes=29) < lifetime <= timedelta(minutes=30)  # BR-33
+    assert timedelta(minutes=29) < lifetime <= timedelta(minutes=30)
 
 
 async def test_login_email_is_case_insensitive(anon_client, vet):
@@ -101,7 +93,6 @@ async def test_login_email_is_case_insensitive(anon_client, vet):
 
 
 async def test_login_wrong_password_and_unknown_email_look_identical(anon_client, vet):
-    """Не підказуємо, чи існує такий email."""
     wrong_password = await login(anon_client, "vet@example.com", "wrong-password")
     unknown_email = await login(anon_client, "nobody@example.com", "secret123")
 
@@ -131,11 +122,7 @@ async def test_login_inactive_user_returns_403(anon_client, vet, db):
     assert response.json() == {"detail": "Inactive user"}
 
 
-# ---------- захист POST /visits ----------
-
-
 async def test_registered_vet_can_create_visit_under_own_name(anon_client, pet):
-    """Наскрізний сценарій: register -> token -> POST /visits; vet_name береться з токена."""
     await anon_client.post(REGISTER, json=user_payload())
     token = (await login(anon_client, "house@example.com", "supersecret1")).json()["access_token"]
 
@@ -185,7 +172,6 @@ async def test_create_visit_with_token_signed_by_another_key_returns_401(anon_cl
 
 
 async def test_create_visit_with_unsigned_alg_none_token_returns_401(anon_client, pet, vet):
-    """Класична атака: токен без підпису. decode() має приймати лише явно дозволені алгоритми."""
     unsigned = jwt.encode(
         {"sub": str(vet.id), "exp": datetime.now(UTC) + timedelta(minutes=5)},
         None,
@@ -217,4 +203,4 @@ async def test_create_visit_by_deactivated_vet_returns_403(client, pet, vet, db)
 
 async def test_reading_visits_does_not_require_a_token(anon_client, vet):
     assert (await anon_client.get(VISITS)).status_code == 200
-    assert (await anon_client.get(f"{VISITS}/1")).status_code == 404  # 404, а не 401
+    assert (await anon_client.get(f"{VISITS}/1")).status_code == 404

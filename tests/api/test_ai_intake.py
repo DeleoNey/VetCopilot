@@ -1,4 +1,3 @@
-# Фаза 1: POST /api/v1/ai/intake (FakeLLM підставлено через dependency_overrides)
 import json
 import logging
 
@@ -29,7 +28,7 @@ def good(**overrides) -> str:
 @pytest.fixture
 def use_llm(override_db):
     def install(fake: FakeLLM) -> FakeLLM:
-        service = IntakeService(fake)  # один екземпляр на тест, як lru_cache у продакшені: працює кеш
+        service = IntakeService(fake)
         app.dependency_overrides[get_intake_service] = lambda: service
         return fake
 
@@ -63,7 +62,7 @@ async def test_intake_requires_authentication(anon_client, use_llm):
     response = await anon_client.post(URL, json={"text": TEXT})
 
     assert response.status_code == 401
-    assert fake.calls == []  # до моделі навіть не дійшли
+    assert fake.calls == []
 
 
 @pytest.mark.parametrize(

@@ -8,7 +8,6 @@ from moto import mock_aws
 
 from app.core.webhook_signature import verify_signature
 from app.webhooks.outbound import (
-    InMemoryDeliveryLog,
     backoff_seconds,
     build_event,
     classify,
@@ -18,6 +17,7 @@ from app.webhooks.store import DynamoDeliveryLog
 from app.webhooks.tables import ensure_tables
 from app.webhooks.types import DeliveryAttempt
 from crm_mock import main as crm
+from tests.fakes import InMemoryDeliveryLog
 
 SECRET = "crm-secret"
 URL = "http://crm.test/webhooks/triage"

@@ -8,7 +8,8 @@ from pymongo.errors import PyMongoError
 
 from app.rag.chunking import Chunk
 from app.rag.mongo_store import MongoChunkStore
-from app.rag.store import InMemoryChunkStore, StoredChunk
+from app.rag.store import StoredChunk
+from evals.fakes import InMemoryChunkStore
 
 MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017/?directConnection=true")
 

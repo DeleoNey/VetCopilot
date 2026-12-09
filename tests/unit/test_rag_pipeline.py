@@ -6,7 +6,8 @@ from app.rag.chunking import Chunk, Document, load_corpus
 from app.rag.embeddings import HashingEmbedder
 from app.rag.ingest import ingest_documents
 from app.rag.retriever import Retriever, reciprocal_rank_fusion
-from app.rag.store import InMemoryChunkStore, ScoredChunk
+from app.rag.store import ScoredChunk
+from evals.fakes import InMemoryChunkStore
 
 CORPUS = Path(__file__).resolve().parents[2] / "corpus"
 

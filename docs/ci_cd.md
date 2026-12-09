@@ -4,7 +4,7 @@
 
 | File | Trigger | What it does |
 |------|---------|--------------|
-| `ci.yml` | push / PR to `dev`, `main` | ruff; tests against real Postgres, RabbitMQ, DynamoDB Local and a single-node Mongo replica set; coverage gate (`--cov-fail-under=90`); fails if any integration test was skipped; `docker build` |
+| `ci.yml` | push / PR to `dev`, `main` | ruff; tests against real Postgres, RabbitMQ, Redis, DynamoDB Local and a single-node Mongo replica set; coverage gate (`--cov-fail-under=90`); fails if any integration test was skipped; `docker build` |
 | `evals.yml` | PR label `run-evals`, Monday 05:00, manual | `replay`: `python -m evals.ci` over recorded cassettes, fails on threshold violations. `live-small`: only on schedule/manual, installs Ollama and runs a small live subset |
 | `deploy.yml` | push to `main` | smoke test with docker compose (including 401 checks), then publish the image to GHCR. `deploy-aws` is disabled (`if: false`) |
 | `security.yml` | push / PR / schedule | CodeQL, gitleaks, pip-audit |
@@ -58,3 +58,18 @@ Check the job names against the first real run before enabling.
 The `deploy-aws` job is switched off. To enable it: create an IAM role trusting GitHub OIDC for
 this repo, set the role ARN as a repository variable, create a `production` environment with
 required reviewers, then remove `if: false`. No long-lived AWS keys are used.
+
+## Local stack
+
+```
+cp .env.example .env
+docker compose up -d db mongo rabbitmq redis dynamodb
+uv run alembic upgrade head
+uv run python -m app.webhooks.cli
+uv run fastapi dev app/main.py
+uv run celery -A app.worker.celery_app worker -Q ai -c 1
+```
+
+Postgres holds the data and LangGraph checkpoints, Redis holds rate limits and token quotas,
+Mongo holds RAG chunks, DynamoDB Local holds webhook idempotency and delivery logs,
+RabbitMQ carries Celery jobs. Test doubles live in `tests/fakes.py` and `evals/fakes.py`.

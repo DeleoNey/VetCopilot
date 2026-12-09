@@ -18,33 +18,6 @@ class EventStore(Protocol):
     async def get(self, event_id: str) -> dict[str, Any] | None: ...
 
 
-class InMemoryEventStore:
-    def __init__(self) -> None:
-        self.items: dict[str, dict[str, Any]] = {}
-
-    async def claim(self, event_id: str, *, ttl_seconds: int) -> bool:
-        now = int(time.time())
-        existing = self.items.get(event_id)
-        if existing and existing["expires_at"] >= now:
-            return False
-        self.items[event_id] = {
-            "event_id": event_id,
-            "status": "received",
-            "received_at": now,
-            "expires_at": now + ttl_seconds,
-        }
-        return True
-
-    async def attach_job(self, event_id: str, job_id: uuid.UUID) -> None:
-        self.items[event_id].update(status="processed", job_id=str(job_id))
-
-    async def release(self, event_id: str) -> None:
-        self.items.pop(event_id, None)
-
-    async def get(self, event_id: str) -> dict[str, Any] | None:
-        return self.items.get(event_id)
-
-
 class DynamoEventStore:
     def __init__(self, client: Any, table: str) -> None:
         self.client = client

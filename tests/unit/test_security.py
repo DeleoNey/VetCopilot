@@ -1,4 +1,3 @@
-# ДЗ 5: хешування паролів і JWT
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -58,8 +57,8 @@ def test_token_signed_with_another_key_is_rejected():
 @pytest.mark.parametrize(
     "payload",
     [
-        {"exp": datetime.now(UTC) + timedelta(minutes=5)},  # немає sub
-        {"sub": "1"},  # немає exp: токен «вічний»
+        {"exp": datetime.now(UTC) + timedelta(minutes=5)},
+        {"sub": "1"},
         {"sub": "not-a-number", "exp": datetime.now(UTC) + timedelta(minutes=5)},
     ],
     ids=["no-sub", "no-exp", "non-numeric-sub"],

@@ -335,3 +335,45 @@ async def test_delete_does_not_touch_other_visits(client, pet):
 async def test_delete_missing_visit_returns_404(client, vet):
     response = await client.delete(f"{BASE}/999")
     assert response.status_code == 404
+
+
+@pytest.fixture
+def published():
+    from app.api.dependencies import get_event_publisher
+    from app.events.publisher import InMemoryEventPublisher
+
+    publisher = InMemoryEventPublisher()
+    app.dependency_overrides[get_event_publisher] = lambda: publisher
+    return publisher
+
+
+async def test_create_visit_publishes_visit_created_event(client, pet, vet, published):
+    created = await create_visit(client, pet.id)
+
+    [event] = published.events
+    assert event.type == "visit.created"
+    assert event.detail["visit_id"] == created["id"]
+    assert event.detail["pet_id"] == pet.id
+    assert event.detail["vet_id"] == vet.id
+    assert event.detail["request_id"] != "-"
+
+
+async def test_failed_visit_creation_publishes_nothing(client, expired_pet, published):
+    response = await client.post(BASE, json=make_payload(expired_pet.id))
+
+    assert response.status_code == 403
+    assert published.events == []
+
+
+async def test_event_publisher_outage_does_not_fail_visit_creation(client, pet, vet):
+    from app.api.dependencies import get_event_publisher
+
+    class Broken:
+        async def publish(self, event_type, detail):
+            raise ConnectionError("eventbridge down")
+
+    app.dependency_overrides[get_event_publisher] = lambda: Broken()
+
+    response = await client.post(BASE, json=make_payload(pet.id))
+
+    assert response.status_code == 201

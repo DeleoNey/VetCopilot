@@ -4,6 +4,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import PetNotFoundError, SubscriptionExpiredError, VisitNotFoundError
 from app.core.pagination import decode_cursor, encode_cursor
+from app.events.publisher import (
+    VISIT_CREATED,
+    EventPublisher,
+    NoOpEventPublisher,
+    publish_safely,
+    visit_created_detail,
+)
 from app.models.user import User
 from app.models.visit import Visit
 from app.repositories.pet_repo import PetRepository
@@ -21,11 +28,13 @@ class VisitService:
         visits: VisitRepository,
         pets: PetRepository,
         symptoms: SymptomRepository,
+        events: EventPublisher | None = None,
     ) -> None:
         self.session = session
         self.visits = visits
         self.pets = pets
         self.symptoms = symptoms
+        self.events = events or NoOpEventPublisher()
 
     async def get_visit(self, visit_id: int) -> Visit:
         visit = await self.visits.get(visit_id)
@@ -60,6 +69,9 @@ class VisitService:
         )
         await self.session.commit()
         logger.info("visit created", extra={"visit_id": visit.id, "pet_id": pet.id})
+        await publish_safely(
+            self.events, VISIT_CREATED, visit_created_detail(visit.id, pet.id, vet.id)
+        )
         return await self.get_visit(visit.id)
 
     async def update_visit(self, visit_id: int, data: VisitUpdate) -> Visit:

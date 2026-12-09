@@ -306,3 +306,41 @@ async def test_notification_failure_does_not_break_the_response(client, install)
 
     assert response.status_code == 200
     assert response.json()["status"] == "completed"
+
+
+@pytest.fixture
+def published():
+    from app.api.dependencies import get_event_publisher
+    from app.events.publisher import InMemoryEventPublisher
+
+    publisher = InMemoryEventPublisher()
+    app.dependency_overrides[get_event_publisher] = lambda: publisher
+    return publisher
+
+
+async def test_completed_triage_publishes_event_without_clinical_text(
+    client, install, published, vet
+):
+    install([draft()], [assessment()])
+
+    body = (await client.post(URL, json={"text": "Rex vomited once"})).json()
+
+    [event] = published.events
+    assert event.type == "triage.completed"
+    assert event.detail["triage_id"] == body["triage_id"]
+    assert event.detail["vet_id"] == vet.id
+    assert event.detail["level"] == "routine"
+    assert "reasons" not in event.detail
+    assert "red_flags" not in event.detail
+
+
+async def test_urgent_triage_publishes_only_after_review(client, install, published):
+    install([draft(red_flags=["seizure"])], [assessment(level="urgent")])
+    triage_id = (await client.post(URL, json={"text": "Rex had a seizure"})).json()["triage_id"]
+    assert published.events == []
+
+    await client.post(f"{URL}/{triage_id}/review", json={})
+
+    [event] = published.events
+    assert event.detail["level"] == "urgent"
+    assert event.detail["reviewed"] is True

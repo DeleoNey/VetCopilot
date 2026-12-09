@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.exceptions import InactiveUserError, InvalidCredentialsError
 from app.core.security import decode_access_token
 from app.db.session import SessionLocal
+from app.events.publisher import EventBridgePublisher, EventPublisher, NoOpEventPublisher
 from app.models.user import User
 from app.rag.embeddings import OpenAICompatibleEmbedder
 from app.rag.mongo_store import MongoChunkStore
@@ -97,13 +98,26 @@ def get_symptom_repo(db: DbSession) -> SymptomRepository:
     return SymptomRepository(db)
 
 
+@lru_cache
+def get_event_publisher() -> EventPublisher:
+    if not settings.event_bus_name:
+        return NoOpEventPublisher()
+    import boto3
+
+    kwargs = {"region_name": settings.aws_region}
+    if settings.eventbridge_endpoint:
+        kwargs["endpoint_url"] = settings.eventbridge_endpoint
+    return EventBridgePublisher(boto3.client("events", **kwargs), settings.event_bus_name)
+
+
 def get_visit_service(
     db: DbSession,
     visits: Annotated[VisitRepository, Depends(get_visit_repo)],
     pets: Annotated[PetRepository, Depends(get_pet_repo)],
     symptoms: Annotated[SymptomRepository, Depends(get_symptom_repo)],
+    events: Annotated[EventPublisher, Depends(get_event_publisher)],
 ) -> VisitService:
-    return VisitService(db, visits, pets, symptoms)
+    return VisitService(db, visits, pets, symptoms, events)
 
 
 VisitServiceDep = Annotated[VisitService, Depends(get_visit_service)]
@@ -181,8 +195,9 @@ def get_triage_service(
     search: Annotated[SearchService, Depends(get_search_service)],
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
     notifier: Annotated[CompletionNotifier | None, Depends(get_completion_notifier)],
+    events: Annotated[EventPublisher, Depends(get_event_publisher)],
 ) -> TriageService:
-    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier)
+    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier, events)
 
 
 TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]

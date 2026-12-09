@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     crm_webhook_url: str | None = None
     crm_webhook_secret: str = ""
     outbound_max_attempts: int = 5
+    event_bus_name: str = ""
+    eventbridge_endpoint: str | None = None
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_time_limit: int = 120
     celery_max_retries: int = 3

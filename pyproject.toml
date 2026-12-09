@@ -29,8 +29,9 @@ package = false
 
 [dependency-groups]
 dev = [
+    "cfn-lint>=1.62.0",
     "httpx>=0.29.0",
-    "moto[dynamodb]>=5.2.7",
+    "moto[dynamodb,events,sns,sqs]>=5.2.7",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",

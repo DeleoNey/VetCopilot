@@ -15,6 +15,13 @@ from app.core.exceptions import (
     TriageNotAwaitingReviewError,
     TriageNotFoundError,
 )
+from app.events.publisher import (
+    TRIAGE_COMPLETED,
+    EventPublisher,
+    NoOpEventPublisher,
+    publish_safely,
+    triage_completed_detail,
+)
 from app.rag.embeddings import EmbeddingError
 from app.rag.retriever import Searcher
 from app.repositories.pet_repo import PetRepository
@@ -36,6 +43,7 @@ class TriageService:
         retriever: Searcher,
         checkpointer: BaseCheckpointSaver,
         notifier: CompletionNotifier | None = None,
+        events: EventPublisher | None = None,
     ) -> None:
         self.session = session
         self.intake = intake
@@ -43,6 +51,7 @@ class TriageService:
         self.retriever = retriever
         self.checkpointer = checkpointer
         self.notifier = notifier
+        self.events = events or NoOpEventPublisher()
 
     async def _find_pet(self, pet_id: int) -> PetInfo | None:
         pet = await PetRepository(self.session).get_with_owner(pet_id)
@@ -72,7 +81,7 @@ class TriageService:
         except (EmbeddingError, PyMongoError) as exc:
             logger.warning("triage retrieval failed", extra={"error": type(exc).__name__})
             raise SearchUnavailableError() from exc
-        return await self._finish(graph, triage_id)
+        return await self._finish(graph, triage_id, vet_id)
 
     async def get(self, vet_id: int, triage_id: uuid.UUID) -> TriageResponse:
         graph = self._graph()
@@ -88,10 +97,16 @@ class TriageService:
             raise TriageNotAwaitingReviewError()
         decision = {"level": level, "note": note, "reviewer_id": vet_id}
         await graph.ainvoke(Command(resume=decision), run_config(str(triage_id)))
-        return await self._finish(graph, triage_id)
+        return await self._finish(graph, triage_id, vet_id)
 
-    async def _finish(self, graph, triage_id: uuid.UUID) -> TriageResponse:
+    async def _finish(self, graph, triage_id: uuid.UUID, vet_id: int) -> TriageResponse:
         response = await self._response(graph, triage_id)
+        if response.status == "completed":
+            await publish_safely(
+                self.events,
+                TRIAGE_COMPLETED,
+                triage_completed_detail(str(triage_id), vet_id, response.result.model_dump()),
+            )
         if response.status == "completed" and self.notifier is not None:
             try:
                 await self.notifier.triage_completed(triage_id, response.result.model_dump())

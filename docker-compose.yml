@@ -55,7 +55,7 @@ services:
     volumes: [dynamodata:/data]
   dynamodb-init:
     build: .
-    command: ["python", "-m", "app.webhooks.cli"]
+    command: ["sh", "-c", "until python -m app.webhooks.cli; do sleep 2; done"]
     environment: *app-env
     depends_on: [dynamodb]
     restart: "no"

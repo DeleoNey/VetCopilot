@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.ai.intake import IntakeService
+from app.ai.llm.base import LLMClient
 from app.ai.llm.openai_client import OpenAICompatibleClient
 from app.core.config import settings
 from app.core.exceptions import DomainError
@@ -47,9 +48,9 @@ def load_cases(path: Path = DATASET, limit: int | None = None) -> list[dict[str,
 
 
 async def run_one(
-    cases: list[dict[str, Any]], model: str, prompt_version: str
+    cases: list[dict[str, Any]], model: str, prompt_version: str, client: LLMClient | None = None
 ) -> list[dict[str, Any]]:
-    client = OpenAICompatibleClient(
+    client = client or OpenAICompatibleClient(
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key,
         model=model,

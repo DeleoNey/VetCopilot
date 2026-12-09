@@ -177,33 +177,6 @@ def get_checkpointer(request: Request) -> BaseCheckpointSaver:
     return request.app.state.checkpointer
 
 
-def get_completion_notifier() -> CompletionNotifier | None:
-    if not settings.crm_webhook_url:
-        return None
-    return CeleryCompletionNotifier()
-
-
-@lru_cache
-def get_delivery_log() -> DeliveryLog:
-    client = make_client(settings.aws_region, settings.dynamodb_endpoint)
-    return DynamoDeliveryLog(client, settings.webhook_deliveries_table)
-
-
-def get_triage_service(
-    db: DbSession,
-    intake: Annotated[IntakeService, Depends(get_intake_service)],
-    llm: Annotated[LLMClient, Depends(get_llm_client)],
-    search: Annotated[SearchService, Depends(get_search_service)],
-    checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
-    notifier: Annotated[CompletionNotifier | None, Depends(get_completion_notifier)],
-    events: Annotated[EventPublisher, Depends(get_event_publisher)],
-    limiter: Annotated[UsageLimiter, Depends(get_usage_limiter)],
-) -> TriageService:
-    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier, events, limiter)
-
-
-TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]
-
 
 @lru_cache
 def get_event_store() -> EventStore:
@@ -236,3 +209,31 @@ def enforce_ai_limits(
 
 AIGuard = Annotated[None, Depends(enforce_ai_limits)]
 UsageLimiterDep = Annotated[UsageLimiter, Depends(get_usage_limiter)]
+
+
+def get_completion_notifier() -> CompletionNotifier | None:
+    if not settings.crm_webhook_url:
+        return None
+    return CeleryCompletionNotifier()
+
+
+@lru_cache
+def get_delivery_log() -> DeliveryLog:
+    client = make_client(settings.aws_region, settings.dynamodb_endpoint)
+    return DynamoDeliveryLog(client, settings.webhook_deliveries_table)
+
+
+def get_triage_service(
+    db: DbSession,
+    intake: Annotated[IntakeService, Depends(get_intake_service)],
+    llm: Annotated[LLMClient, Depends(get_llm_client)],
+    search: Annotated[SearchService, Depends(get_search_service)],
+    checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
+    notifier: Annotated[CompletionNotifier | None, Depends(get_completion_notifier)],
+    events: Annotated[EventPublisher, Depends(get_event_publisher)],
+    limiter: Annotated[UsageLimiter, Depends(get_usage_limiter)],
+) -> TriageService:
+    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier, events, limiter)
+
+
+TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]

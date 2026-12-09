@@ -123,7 +123,7 @@ def test_env_files_are_ignored_and_not_tracked():
 
 @pytest.mark.parametrize(
     "scanner_input",
-    ["AKIAABCDEFGHIJKLMNOP", "-----BEGIN PRIVATE KEY-----", "ghp_" + "a" * 36],
+    ["AKIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN " + "PRIVATE KEY-----", "ghp_" + "a" * 36],
 )
 def test_secret_patterns_detect_known_formats(scanner_input):
     assert any(p.search(scanner_input) for p in SECRET_PATTERNS.values())

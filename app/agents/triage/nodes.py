@@ -6,6 +6,7 @@ from langgraph.types import interrupt
 from pydantic import ValidationError
 
 from app.agents.triage.deps import TriageDeps
+from app.agents.triage.safety import looks_like_injection, scan_red_flags
 from app.agents.triage.schemas import (
     LEVEL_RANK,
     Assessment,
@@ -52,9 +53,13 @@ class TriageNodes:
         if suspicious:
             logger.warning("red flags look copied from the prompt; ignoring them")
             draft["red_flags"] = []
+        draft["red_flags"] = list(
+            dict.fromkeys([*draft["red_flags"], *scan_red_flags(state["text"])])
+        )
         return {
             "draft": draft,
             "red_flags_suspicious": suspicious,
+            "injection_suspected": looks_like_injection(state["text"]),
             "tokens_used": state.get("tokens_used", 0) + used,
         }
 
@@ -149,6 +154,7 @@ class TriageNodes:
             level == "urgent"
             or confidence < self.deps.confidence_threshold
             or state.get("red_flags_suspicious", False)
+            or state.get("injection_suspected", False)
         )
         return {
             "assessment": {

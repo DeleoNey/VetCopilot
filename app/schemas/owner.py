@@ -1,4 +1,3 @@
-# OwnerCreate / OwnerOut
 import re
 from datetime import datetime
 

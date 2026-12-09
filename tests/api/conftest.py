@@ -104,3 +104,14 @@ async def expired_pet(db, vet):
     db.add(pet)
     await db.commit()
     return pet
+
+
+@pytest.fixture(autouse=True)
+def generous_usage_limits():
+    from app.api.dependencies import get_usage_limiter
+    from app.core.usage_limits import UsageLimiter
+
+    limiter = UsageLimiter(rate_per_minute=10_000, daily_token_quota=10_000_000)
+    app.dependency_overrides[get_usage_limiter] = lambda: limiter
+    yield limiter
+    app.dependency_overrides.pop(get_usage_limiter, None)

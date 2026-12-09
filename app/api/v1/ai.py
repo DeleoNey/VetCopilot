@@ -3,11 +3,13 @@ import uuid
 from fastapi import APIRouter, status
 
 from app.api.dependencies import (
+    AIGuard,
     AIJobServiceDep,
     CurrentVet,
     IntakeServiceDep,
     SearchServiceDep,
     TriageServiceDep,
+    UsageLimiterDep,
 )
 from app.schemas.ai import (
     IntakeRequest,
@@ -26,12 +28,22 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 
 
 @router.post("/intake", response_model=IntakeResponse)
-async def intake(data: IntakeRequest, service: IntakeServiceDep, vet: CurrentVet):
-    return await service.extract(data.text)
+async def intake(
+    _: AIGuard,
+    data: IntakeRequest,
+    service: IntakeServiceDep,
+    vet: CurrentVet,
+    limiter: UsageLimiterDep,
+):
+    response = await service.extract(data.text)
+    limiter.record_tokens(
+        vet.id, (response.meta.prompt_tokens or 0) + (response.meta.completion_tokens or 0)
+    )
+    return response
 
 
 @router.post("/intake/async", response_model=JobCreated, status_code=status.HTTP_202_ACCEPTED)
-async def intake_async(data: IntakeRequest, service: AIJobServiceDep, vet: CurrentVet):
+async def intake_async(data: IntakeRequest, service: AIJobServiceDep, vet: CurrentVet, _: AIGuard):
     job = await service.submit_intake(vet.id, data.text)
     return JobCreated(job_id=job.id, status=job.status)
 
@@ -42,7 +54,7 @@ async def get_job(job_id: uuid.UUID, service: AIJobServiceDep, vet: CurrentVet):
 
 
 @router.post("/search", response_model=SearchResponse)
-async def search(data: SearchRequest, service: SearchServiceDep, vet: CurrentVet):
+async def search(_: AIGuard, data: SearchRequest, service: SearchServiceDep, vet: CurrentVet):
     hits = await service.search(data.query, k=data.k, mode=data.mode)
     return SearchResponse(
         query=data.query,
@@ -62,7 +74,7 @@ async def search(data: SearchRequest, service: SearchServiceDep, vet: CurrentVet
 
 
 @router.post("/triage", response_model=TriageResponse)
-async def triage(data: TriageRequest, service: TriageServiceDep, vet: CurrentVet):
+async def triage(_: AIGuard, data: TriageRequest, service: TriageServiceDep, vet: CurrentVet):
     return await service.start(vet.id, data.text, data.pet_id)
 
 

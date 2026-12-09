@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     outbound_max_attempts: int = 5
     event_bus_name: str = ""
     eventbridge_endpoint: str | None = None
+    ai_rate_limit_per_minute: int = 30
+    ai_daily_token_quota: int = 200000
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
     celery_task_time_limit: int = 120
     celery_max_retries: int = 3

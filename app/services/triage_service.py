@@ -15,6 +15,7 @@ from app.core.exceptions import (
     TriageNotAwaitingReviewError,
     TriageNotFoundError,
 )
+from app.core.usage_limits import UsageLimiter
 from app.events.publisher import (
     TRIAGE_COMPLETED,
     EventPublisher,
@@ -44,6 +45,7 @@ class TriageService:
         checkpointer: BaseCheckpointSaver,
         notifier: CompletionNotifier | None = None,
         events: EventPublisher | None = None,
+        limiter: UsageLimiter | None = None,
     ) -> None:
         self.session = session
         self.intake = intake
@@ -52,6 +54,7 @@ class TriageService:
         self.checkpointer = checkpointer
         self.notifier = notifier
         self.events = events or NoOpEventPublisher()
+        self.limiter = limiter
 
     async def _find_pet(self, pet_id: int) -> PetInfo | None:
         pet = await PetRepository(self.session).get_with_owner(pet_id)
@@ -81,6 +84,9 @@ class TriageService:
         except (EmbeddingError, PyMongoError) as exc:
             logger.warning("triage retrieval failed", extra={"error": type(exc).__name__})
             raise SearchUnavailableError() from exc
+        if self.limiter is not None:
+            snapshot = await graph.aget_state(run_config(str(triage_id)))
+            self.limiter.record_tokens(vet_id, snapshot.values.get("tokens_used", 0))
         return await self._finish(graph, triage_id, vet_id)
 
     async def get(self, vet_id: int, triage_id: uuid.UUID) -> TriageResponse:

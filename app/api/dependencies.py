@@ -13,6 +13,7 @@ from app.ai.llm.openai_client import OpenAICompatibleClient
 from app.core.config import settings
 from app.core.exceptions import InactiveUserError, InvalidCredentialsError
 from app.core.security import decode_access_token
+from app.core.usage_limits import UsageLimiter
 from app.db.session import SessionLocal
 from app.events.publisher import EventBridgePublisher, EventPublisher, NoOpEventPublisher
 from app.models.user import User
@@ -196,8 +197,9 @@ def get_triage_service(
     checkpointer: Annotated[BaseCheckpointSaver, Depends(get_checkpointer)],
     notifier: Annotated[CompletionNotifier | None, Depends(get_completion_notifier)],
     events: Annotated[EventPublisher, Depends(get_event_publisher)],
+    limiter: Annotated[UsageLimiter, Depends(get_usage_limiter)],
 ) -> TriageService:
-    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier, events)
+    return TriageService(db, intake, llm, search.retriever, checkpointer, notifier, events, limiter)
 
 
 TriageServiceDep = Annotated[TriageService, Depends(get_triage_service)]
@@ -218,3 +220,19 @@ def get_webhook_service(
 
 
 WebhookServiceDep = Annotated[WebhookService, Depends(get_webhook_service)]
+
+
+@lru_cache
+def get_usage_limiter() -> UsageLimiter:
+    return UsageLimiter(settings.ai_rate_limit_per_minute, settings.ai_daily_token_quota)
+
+
+def enforce_ai_limits(
+    vet: CurrentVet, limiter: Annotated[UsageLimiter, Depends(get_usage_limiter)]
+) -> None:
+    limiter.check_rate(vet.id)
+    limiter.check_quota(vet.id)
+
+
+AIGuard = Annotated[None, Depends(enforce_ai_limits)]
+UsageLimiterDep = Annotated[UsageLimiter, Depends(get_usage_limiter)]
